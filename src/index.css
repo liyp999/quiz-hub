@@ -1,0 +1,367 @@
+@import url('https://miaoda.feishu.cn/fonts/css2?family=Noto+Sans+SC&family=Noto+Serif+SC&family=JetBrains+Mono&display=swap');
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "./tailwind-theme.css";
+@import "./typography.css";
+
+@layer base {
+  body {
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-serif);
+    letter-spacing: 0.01em;
+  }
+}
+
+@layer utilities {
+  /* 自习室草稿纸：极淡的方格纹，压在纸色底上 */
+  .paper-grid {
+    background-image:
+      linear-gradient(
+        to right,
+        color-mix(in srgb, var(--foreground) 5%, transparent) 1px,
+        transparent 1px
+      ),
+      linear-gradient(
+        to bottom,
+        color-mix(in srgb, var(--foreground) 5%, transparent) 1px,
+        transparent 1px
+      );
+    background-size: 26px 26px;
+  }
+
+  /* 霓虹记号：重点词只是发出荧光，不给底色块 */
+  .marker {
+    color: var(--accent);
+    padding-inline: 0.04em;
+    text-shadow:
+      0 0 22px color-mix(in srgb, var(--accent) 55%, transparent),
+      0 0 2px color-mix(in srgb, var(--accent) 40%, transparent);
+  }
+
+  .marker-soft {
+    color: color-mix(in srgb, var(--accent) 82%, var(--foreground));
+    text-shadow: 0 0 18px color-mix(in srgb, var(--accent) 35%, transparent);
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* 夜空底：午夜青黑，顶部两层极光晕 */
+  .night-sky {
+    background:
+      radial-gradient(120% 80% at 10% -14%, hsl(190 76% 22% / 0.86) 0%, transparent 56%),
+      radial-gradient(100% 70% at 90% -8%, hsl(168 66% 21% / 0.78) 0%, transparent 58%),
+      radial-gradient(85% 55% at 50% 108%, hsl(205 60% 20% / 0.6) 0%, transparent 66%),
+      linear-gradient(180deg, hsl(199 46% 14%) 0%, hsl(199 44% 11.5%) 44%, hsl(201 42% 10%) 100%);
+  }
+
+  /* 极光团：缓慢漂移的大块光斑 */
+  .aurora {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(72px);
+    mix-blend-mode: screen;
+    opacity: 0.78;
+    pointer-events: none;
+  }
+  .aurora-a {
+    left: -12vw;
+    top: -12vh;
+    width: 72vw;
+    height: 46vh;
+    background: radial-gradient(closest-side, hsl(166 88% 36% / 0.9), transparent 72%);
+    animation: aurora-a 26s ease-in-out infinite alternate;
+  }
+  .aurora-b {
+    right: -16vw;
+    top: 4vh;
+    width: 62vw;
+    height: 42vh;
+    background: radial-gradient(closest-side, hsl(188 92% 34% / 0.85), transparent 72%);
+    animation: aurora-b 34s ease-in-out infinite alternate;
+  }
+  .aurora-c {
+    left: 22vw;
+    top: 34vh;
+    width: 56vw;
+    height: 40vh;
+    background: radial-gradient(closest-side, hsl(258 78% 42% / 0.7), transparent 74%);
+    animation: aurora-c 44s ease-in-out infinite alternate;
+  }
+
+  /* 极光带：一条倾斜流动的光带，压在大弧度的天幕上 */
+  .aurora-band {
+    position: absolute;
+    left: -26%;
+    top: -18vh;
+    width: 156%;
+    height: 62vh;
+    background: linear-gradient(
+      100deg,
+      transparent 8%,
+      color-mix(in srgb, hsl(168 92% 42%) 55%, transparent) 42%,
+      color-mix(in srgb, hsl(190 92% 46%) 40%, transparent) 58%,
+      transparent 86%
+    );
+    filter: blur(46px);
+    mix-blend-mode: screen;
+    opacity: 0.6;
+    transform: rotate(-9deg);
+    animation: band-shift 30s ease-in-out infinite alternate;
+  }
+
+  /* 星云弧线：参考图里那道贯穿天幕的弧 */
+  .aurora-arc {
+    position: absolute;
+    left: -18%;
+    top: -32vh;
+    width: 136%;
+    height: 74vh;
+    border-radius: 50%;
+    border: 1px solid color-mix(in srgb, hsl(168 90% 62%) 26%, transparent);
+    border-bottom-color: transparent;
+    box-shadow: 0 0 46px color-mix(in srgb, hsl(168 90% 58%) 24%, transparent);
+    transform: rotate(-7deg);
+    opacity: 0.75;
+  }
+
+  /* 地平线网格：轻微透视，像机房地板往前铺 */
+  .tech-grid {
+    position: absolute;
+    inset-inline: -20%;
+    bottom: -6vh;
+    height: 52vh;
+    background-image:
+      linear-gradient(
+        to right,
+        color-mix(in srgb, var(--primary) 26%, transparent) 1px,
+        transparent 1px
+      ),
+      linear-gradient(
+        to bottom,
+        color-mix(in srgb, var(--primary) 26%, transparent) 1px,
+        transparent 1px
+      );
+    background-size: 72px 72px;
+    transform: perspective(620px) rotateX(72deg);
+    transform-origin: bottom center;
+    mask-image: linear-gradient(to top, hsl(0 0% 0%) 0%, transparent 74%);
+    opacity: 0.5;
+    animation: grid-flow 14s linear infinite;
+  }
+
+  /* 星点 */
+  .star {
+    position: absolute;
+    border-radius: 9999px;
+    background: hsl(150 40% 96%);
+    box-shadow: 0 0 6px color-mix(in srgb, hsl(160 90% 74%) 80%, transparent);
+    animation-name: twinkle;
+    animation-timing-function: ease-in-out;
+    animation-iteration-count: infinite;
+  }
+
+  /* 流星 */
+  .shooting-star {
+    position: absolute;
+    left: -14vw;
+    width: 190px;
+    height: 1.5px;
+    border-radius: 9999px;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      color-mix(in srgb, hsl(150 60% 94%) 85%, transparent)
+    );
+    opacity: 0;
+    animation: shoot 13s linear infinite;
+  }
+
+  /* 漂浮的知识符号：给夜空一点“学习”的气味 */
+  .study-glyph {
+    position: absolute;
+    font-family: var(--font-mono);
+    color: color-mix(in srgb, var(--primary) 78%, transparent);
+    text-shadow: 0 0 18px color-mix(in srgb, var(--primary) 70%, transparent);
+    animation-name: glyph-rise;
+    animation-timing-function: linear;
+    animation-iteration-count: infinite;
+  }
+
+  /* 竖向光带 */
+  .light-beam {
+    position: absolute;
+    width: 1px;
+    background: linear-gradient(
+      180deg,
+      transparent,
+      color-mix(in srgb, var(--primary) 45%, transparent),
+      transparent
+    );
+    opacity: 0.35;
+    animation: beam-breathe 9s ease-in-out infinite;
+  }
+
+  /* 玻璃面板：卡片、侧栏、播放条统一材质 */
+  .glass {
+    background-image: linear-gradient(
+      165deg,
+      color-mix(in srgb, var(--card) 88%, transparent),
+      color-mix(in srgb, var(--card) 58%, transparent)
+    );
+    -webkit-backdrop-filter: blur(18px) saturate(125%);
+    backdrop-filter: blur(18px) saturate(125%);
+    border: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
+    box-shadow:
+      inset 0 1px 0 0 color-mix(in srgb, hsl(150 40% 96%) 13%, transparent),
+      0 28px 64px -36px hsl(202 90% 3% / 0.92);
+  }
+
+  .glow-hover {
+    transition:
+      border-color 0.35s ease,
+      box-shadow 0.35s ease,
+      transform 0.35s ease;
+  }
+  .glow-hover:hover {
+    border-color: color-mix(in srgb, var(--primary) 58%, transparent);
+    box-shadow:
+      inset 0 1px 0 0 color-mix(in srgb, hsl(150 40% 96%) 10%, transparent),
+      0 0 0 1px color-mix(in srgb, var(--primary) 26%, transparent),
+      0 22px 56px -26px color-mix(in srgb, var(--primary) 62%, transparent);
+    transform: translateY(-2px);
+  }
+
+  /* 渐变标题字 */
+  .text-aurora {
+    background-image: linear-gradient(
+      102deg,
+      hsl(152 30% 97%) 0%,
+      hsl(160 72% 74%) 44%,
+      hsl(188 82% 72%) 100%
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  /* 荧光分割线 */
+  .hairline-glow {
+    background-image: linear-gradient(
+      90deg,
+      transparent,
+      color-mix(in srgb, var(--primary) 55%, transparent),
+      transparent
+    );
+  }
+}
+
+
+@keyframes aurora-a {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    transform: translate3d(9vw, 8vh, 0) scale(1.18);
+  }
+}
+@keyframes aurora-b {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1.05);
+  }
+  100% {
+    transform: translate3d(-11vw, 10vh, 0) scale(1);
+  }
+}
+@keyframes aurora-c {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.95);
+  }
+  100% {
+    transform: translate3d(6vw, -9vh, 0) scale(1.2);
+  }
+}
+@keyframes band-shift {
+  0% {
+    transform: rotate(-9deg) translate3d(-3vw, 0, 0) scaleY(1);
+    opacity: 0.42;
+  }
+  100% {
+    transform: rotate(-6deg) translate3d(4vw, 3vh, 0) scaleY(1.08);
+    opacity: 0.68;
+  }
+}
+@keyframes grid-flow {
+  0% {
+    background-position: 0 0;
+  }
+  100% {
+    background-position: 0 72px;
+  }
+}
+@keyframes twinkle {
+  0%,
+  100% {
+    opacity: 0.16;
+    transform: scale(0.8);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.25);
+  }
+}
+@keyframes shoot {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) rotate(26deg);
+  }
+  4% {
+    opacity: 0.95;
+  }
+  16% {
+    opacity: 0;
+    transform: translate3d(122vw, 42vh, 0) rotate(26deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(122vw, 42vh, 0) rotate(26deg);
+  }
+}
+@keyframes glyph-rise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 12vh, 0) rotate(-6deg);
+  }
+  18% {
+    opacity: 0.75;
+  }
+  80% {
+    opacity: 0.4;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(6vw, -52vh, 0) rotate(8deg);
+  }
+}
+@keyframes beam-breathe {
+  0%,
+  100% {
+    opacity: 0.16;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

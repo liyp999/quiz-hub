@@ -18,7 +18,7 @@
 - Tailwind CSS v4 + shadcn/ui + lucide-react
 - react-router-dom、framer-motion
 
-模板工程约定见 `docs/技术规范.md`。
+模板工程约定见 [docs/技术规范.md](docs/技术规范.md)。
 
 ## 本地运行
 

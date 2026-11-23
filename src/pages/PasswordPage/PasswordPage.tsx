@@ -1,0 +1,134 @@
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import AuthShell from '@/components/auth/AuthShell';
+import CaptchaField from '@/components/auth/CaptchaField';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { useAuth } from '@/lib/auth-context';
+
+export default function PasswordPage() {
+  const auth = useAuth();
+  const navigate = useNavigate();
+  const [phone, setPhone] = useState(auth.user?.phone ?? '');
+  const [oldPassword, setOldPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [ticket, setTicket] = useState({ code: '', id: '' });
+  const [error, setError] = useState('');
+  const [done, setDone] = useState('');
+
+  const submit = (event: React.FormEvent) => {
+    event.preventDefault();
+    setError('');
+    setDone('');
+    if (newPassword !== confirm) {
+      setError('两次输入的新密码不一致');
+      return;
+    }
+    const result = auth.updatePassword(phone, oldPassword, newPassword, ticket.id, ticket.code);
+    if (!result.ok) {
+      setError(result.message);
+      return;
+    }
+    setOldPassword('');
+    setNewPassword('');
+    setConfirm('');
+    setDone('密码已更新，下次用新密码登录');
+    window.setTimeout(() => {
+      navigate(auth.user ? '/' : '/login', { replace: true });
+    }, 900);
+  };
+
+  return (
+    <AuthShell
+      kicker="PASSWORD"
+      title={
+        <>
+          换一把<span className="marker">新钥匙</span>
+        </>
+      }
+      subtitle="改密码要过三道：手机号、原密码，再加一张图片验证码。不用再开验证器 App。"
+      footer={
+        <p>
+          想起来了？
+          <Link to="/login" className="text-foreground underline underline-offset-4">
+            回登录页
+          </Link>
+        </p>
+      }
+    >
+      <form onSubmit={submit} className="space-y-4">
+        <div className="space-y-1.5">
+          <Label htmlFor="password-phone" className="text-xs text-muted-foreground">
+            手机号
+          </Label>
+          <Input
+            id="password-phone"
+            inputMode="numeric"
+            autoComplete="tel"
+            placeholder="11 位手机号"
+            value={phone}
+            onChange={(event) => setPhone(event.target.value)}
+          />
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="password-old" className="text-xs text-muted-foreground">
+            原密码
+          </Label>
+          <Input
+            id="password-old"
+            type="password"
+            autoComplete="current-password"
+            placeholder="现在在用的密码"
+            value={oldPassword}
+            onChange={(event) => setOldPassword(event.target.value)}
+          />
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="password-new" className="text-xs text-muted-foreground">
+            新密码
+          </Label>
+          <Input
+            id="password-new"
+            type="password"
+            autoComplete="new-password"
+            placeholder="至少 6 位"
+            value={newPassword}
+            onChange={(event) => setNewPassword(event.target.value)}
+          />
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="password-confirm" className="text-xs text-muted-foreground">
+            确认新密码
+          </Label>
+          <Input
+            id="password-confirm"
+            type="password"
+            autoComplete="new-password"
+            placeholder="再输一遍"
+            value={confirm}
+            onChange={(event) => setConfirm(event.target.value)}
+          />
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="password-captcha" className="text-xs text-muted-foreground">
+            图片验证码
+          </Label>
+          <CaptchaField inputId="password-captcha" onChange={setTicket} />
+        </div>
+
+        {error ? <p className="text-xs text-destructive">{error}</p> : null}
+        {done ? <p className="text-xs text-primary">{done}</p> : null}
+
+        <Button type="submit" className="w-full" disabled={ticket.code.length < 4}>
+          保存新密码
+        </Button>
+      </form>
+    </AuthShell>
+  );
+}
