@@ -61,7 +61,7 @@ export default function AccountPage() {
           </div>
           <div>
             <p className="text-[11px] text-muted-foreground">数据存放</p>
-            <p className="mt-0.5 text-sm font-medium text-foreground">本机浏览器</p>
+            <p className="mt-0.5 text-sm font-medium text-foreground">Python 服务端数据库</p>
           </div>
           <div className="sm:col-span-2">
             <p className="text-[11px] text-muted-foreground">登录校验</p>

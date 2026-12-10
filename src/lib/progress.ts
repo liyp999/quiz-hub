@@ -1,15 +1,14 @@
-// EXPORTS: recordAttempt, readAnswers, wrongList, removeWrong, clearWrong, todayStats, overallStats, loadSettings, saveSettings
+// EXPORTS: recordAttempt, readAnswers, wrongList, removeWrong, clearWrong, todayStats, overallStats, loadSettings, saveSettings, hydrateProgress
+//
+// 答题记录、错题本、每日统计：服务端 SQLite 为准，浏览器保留一份镜像。
+// 同步函数仍从镜像即时读取（页面无需改动），写操作先更新镜像再后台打 API；
+// 登录后 hydrateProgress() 从服务端拉取全量覆盖镜像，实现跨设备同步。
+// 音量/循环是设备偏好，仍只存本机。
 
-/**
- * 答题记录、错题本、每日统计按账号隔离：键名带当前登录用户的 id，
- * A 账号的错题不会出现在 B 账号里。播放器音量这类设备偏好是全机共用。
- * 老版本留下的全局键（quiz-hub:attempts 等）在第一次登录时并入当前账号。
- */
+import { apiGet, apiPost, apiDelete, apiPut } from '@/lib/api';
 
 const NS = 'quiz-hub';
-const SESSION_KEY = 'auth-session';
-const MIGRATED_KEY = 'data-migrated';
-const LEGACY_KEYS = ['attempts', 'wrong', 'daily'] as const;
+const MIRROR_KEY = `${NS}:progress-mirror`;
 
 interface IAttempt {
   selected: number;
@@ -28,66 +27,69 @@ interface ISettings {
   volume: number;
   repeat: boolean;
 }
+interface IMirror {
+  attempts: Record<string, IAttempt>;
+  wrong: Record<string, IWrongEntry>;
+  daily: Record<string, IDaily>;
+  settings: ISettings;
+}
 
 type AttemptMap = Record<string, IAttempt>;
 type WrongMap = Record<string, IWrongEntry>;
 type DailyMap = Record<string, IDaily>;
 
-function currentUserId(): string | null {
+const EMPTY: IMirror = { attempts: {}, wrong: {}, daily: {}, settings: { volume: 0.8, repeat: true } };
+let mirror: IMirror = loadMirror();
+
+function loadMirror(): IMirror {
   try {
-    const raw = localStorage.getItem(`${NS}:${SESSION_KEY}`);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as { id?: string };
-    return parsed?.id ?? null;
+    const raw = localStorage.getItem(MIRROR_KEY);
+    if (!raw) return { ...EMPTY, attempts: {}, wrong: {}, daily: {}, settings: { ...EMPTY.settings } };
+    const parsed = JSON.parse(raw) as Partial<IMirror>;
+    return {
+      attempts: parsed.attempts ?? {},
+      wrong: parsed.wrong ?? {},
+      daily: parsed.daily ?? {},
+      settings: parsed.settings ?? { volume: 0.8, repeat: true },
+    };
   } catch {
-    return null;
+    return { ...EMPTY, attempts: {}, wrong: {}, daily: {}, settings: { ...EMPTY.settings } };
   }
 }
 
-function scopeKey(name: string): string {
-  const userId = currentUserId();
-  return userId ? `${NS}:user:${userId}:${name}` : `${NS}:guest:${name}`;
-}
-
-function migrateLegacyData() {
+function persist() {
   try {
-    if (localStorage.getItem(`${NS}:${MIGRATED_KEY}`)) return;
-    const userId = currentUserId();
-    if (!userId) return;
-    for (const name of LEGACY_KEYS) {
-      const legacy = localStorage.getItem(`${NS}:${name}`);
-      if (legacy === null) continue;
-      const target = `${NS}:user:${userId}:${name}`;
-      if (localStorage.getItem(target) === null) {
-        localStorage.setItem(target, legacy);
-      }
-      localStorage.removeItem(`${NS}:${name}`);
-    }
-    localStorage.setItem(`${NS}:${MIGRATED_KEY}`, '1');
+    localStorage.setItem(MIRROR_KEY, JSON.stringify(mirror));
   } catch {
-    /* 隐私模式下静默降级 */
+    /* 隐私模式静默降级 */
   }
 }
 
-function read<T>(name: string, fallback: T, global = false): T {
+/** 从服务端拉取全量进度覆盖本地镜像。登录成功后调用。 */
+export async function hydrateProgress(): Promise<void> {
   try {
-    migrateLegacyData();
-    const key = global ? `${NS}:${name}` : scopeKey(name);
-    const raw = localStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as T) : fallback;
+    const data = await apiGet<{
+      attempts: AttemptMap;
+      wrong: WrongMap;
+      daily: DailyMap;
+      settings: ISettings;
+    }>('/progress');
+    mirror = {
+      attempts: data.attempts ?? {},
+      wrong: data.wrong ?? {},
+      daily: data.daily ?? {},
+      settings: data.settings ?? { volume: 0.8, repeat: true },
+    };
+    persist();
   } catch {
-    return fallback;
+    /* 离线时保留本地镜像 */
   }
 }
 
-function write(name: string, value: unknown, global = false) {
-  try {
-    migrateLegacyData();
-    const key = global ? `${NS}:${name}` : scopeKey(name);
-    localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    /* 同上 */
-  }
+/** 退出登录后清空内存镜像（避免串号）。 */
+export function resetProgressMirror() {
+  mirror = { ...EMPTY, attempts: {}, wrong: {}, daily: {}, settings: { volume: 0.8, repeat: true } };
+  persist();
 }
 
 function dayKey(at: number): string {
@@ -99,57 +101,46 @@ function dayKey(at: number): string {
 
 export function recordAttempt(questionId: string, selected: number, correct: boolean) {
   const at = Date.now();
-  const attempts = read<AttemptMap>('attempts', {});
-  attempts[questionId] = { selected, at, correct };
-  write('attempts', attempts);
-
-  const daily = read<DailyMap>('daily', {});
+  // 本地即时更新
+  mirror.attempts[questionId] = { selected, at, correct };
   const key = dayKey(at);
-  const prev = daily[key] ?? { answered: 0, correct: 0 };
-  daily[key] = {
-    answered: prev.answered + 1,
-    correct: prev.correct + (correct ? 1 : 0),
-  };
-  write('daily', daily);
-
-  const wrong = read<WrongMap>('wrong', {});
-  if (correct) {
-    delete wrong[questionId];
-  } else {
-    wrong[questionId] = { selected, at };
-  }
-  write('wrong', wrong);
+  const prev = mirror.daily[key] ?? { answered: 0, correct: 0 };
+  mirror.daily[key] = { answered: prev.answered + 1, correct: prev.correct + (correct ? 1 : 0) };
+  if (correct) delete mirror.wrong[questionId];
+  else mirror.wrong[questionId] = { selected, at };
+  persist();
+  // 后台同步
+  void apiPost('/progress/attempt', { questionId, selected, correct }).catch(() => undefined);
 }
 
 export function readAnswers(): AttemptMap {
-  return read<AttemptMap>('attempts', {});
+  return mirror.attempts;
 }
 
 export function wrongList(): Array<{ id: string; selected: number; at: number }> {
-  const wrong = read<WrongMap>('wrong', {});
-  return Object.entries(wrong)
+  return Object.entries(mirror.wrong)
     .map(([id, v]) => ({ id, selected: v.selected, at: v.at }))
     .sort((a, b) => b.at - a.at);
 }
 
 export function removeWrong(questionId: string) {
-  const wrong = read<WrongMap>('wrong', {});
-  delete wrong[questionId];
-  write('wrong', wrong);
+  delete mirror.wrong[questionId];
+  persist();
+  void apiDelete(`/progress/wrong/${encodeURIComponent(questionId)}`).catch(() => undefined);
 }
 
 export function clearWrong() {
-  write('wrong', {});
+  mirror.wrong = {};
+  persist();
+  void apiDelete('/progress/wrong').catch(() => undefined);
 }
 
 export function todayStats(): IDaily {
-  const daily = read<DailyMap>('daily', {});
-  return daily[dayKey(Date.now())] ?? { answered: 0, correct: 0 };
+  return mirror.daily[dayKey(Date.now())] ?? { answered: 0, correct: 0 };
 }
 
 export function overallStats(): IDaily {
-  const attempts = read<AttemptMap>('attempts', {});
-  const list = Object.values(attempts);
+  const list = Object.values(mirror.attempts);
   return {
     answered: list.length,
     correct: list.filter((a) => a.correct).length,
@@ -158,10 +149,11 @@ export function overallStats(): IDaily {
 
 /** 音量、循环这类是设备偏好，不跟账号走 */
 export function loadSettings(): ISettings {
-  return read<ISettings>('settings', { volume: 0.8, repeat: true }, true);
+  return mirror.settings;
 }
 
 export function saveSettings(patch: Partial<ISettings>) {
-  const prev = loadSettings();
-  write('settings', { ...prev, ...patch }, true);
+  mirror.settings = { ...mirror.settings, ...patch };
+  persist();
+  void apiPut('/progress/settings', patch).catch(() => undefined);
 }

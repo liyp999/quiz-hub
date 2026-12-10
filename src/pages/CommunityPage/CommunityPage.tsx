@@ -76,7 +76,7 @@ export default function CommunityPage() {
         自习室的<span className="marker">交流区</span>
       </h1>
       <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted-foreground">
-        聊聊刷题方法、错题归因和时间安排。发帖、点赞、回复都即时生效，但只存在这台设备上——别人看不到你的帖子。
+        聊聊刷题方法、错题归因和时间安排。发帖、点赞、回复都存到服务端，所有同学共享同一个自习室。
       </p>
 
       <form onSubmit={publish} className="mt-8 rounded-xl border border-border bg-card p-4 md:p-5">

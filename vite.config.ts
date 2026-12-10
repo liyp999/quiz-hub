@@ -101,6 +101,15 @@ function collectRoutePaths(srcDir: string): string[] {
 
 export default defineConfig(({ command }) => ({
   plugins: [react(), tailwindcss(), miaodaOutputPlugin(), sparkJsonPlugin()],
+  // 本地开发：/api 代理到 Python 后端（FastAPI 默认 27342）
+  server: {
+    proxy: {
+      '/api': {
+        target: process.env.QUIZ_HUB_API_TARGET || 'http://127.0.0.1:27342',
+        changeOrigin: true,
+      },
+    },
+  },
   // 生产构建：JS/CSS 引用带 CDN 前缀（无 CDN 时退回 base path）；dev 恒为 /
   base: command === 'build' ? cdnPrefix || basePath : '/',
   define: {

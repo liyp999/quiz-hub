@@ -19,9 +19,9 @@ export default function ThirdPartyLogin({
   const [error, setError] = useState('');
   const meta = PROVIDER_META[provider === 'qq' ? 'qq' : 'wechat'];
 
-  const authorize = () => {
+  const authorize = async () => {
     setError('');
-    const result = auth.startThirdParty(provider === 'qq' ? 'qq' : 'wechat');
+    const result = await auth.startThirdParty(provider === 'qq' ? 'qq' : 'wechat');
     if (result.ok && result.user) {
       onChallenge(result.user);
       return;

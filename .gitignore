@@ -62,3 +62,10 @@ pnpm-lock.yaml
 
 # Agent files
 .agent/
+
+# Python backend
+server/.venv/
+server/data/
+server/__pycache__/
+__pycache__/
+*.pyc

@@ -9,10 +9,10 @@ export default function CaptchaStep({ user, onDone }: { user: IUser; onDone: () 
   const [ticket, setTicket] = useState({ code: '', id: '' });
   const [error, setError] = useState('');
 
-  const submit = (event: React.FormEvent) => {
+  const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     setError('');
-    const result = auth.finishLogin(user.id, ticket.id, ticket.code);
+    const result = await auth.finishLogin(user.id, ticket.id, ticket.code);
     if (result.ok) {
       onDone();
       return;
@@ -38,7 +38,7 @@ export default function CaptchaStep({ user, onDone }: { user: IUser; onDone: () 
       </Button>
 
       <p className="text-[11px] leading-relaxed text-muted-foreground">
-        本地演示：验证码由浏览器自己画，没有短信也没有服务端校验；上云后换成后端出图。
+        验证码由服务端出图并校验，明文不下发到浏览器。
       </p>
     </form>
   );

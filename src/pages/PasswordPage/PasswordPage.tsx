@@ -18,7 +18,7 @@ export default function PasswordPage() {
   const [error, setError] = useState('');
   const [done, setDone] = useState('');
 
-  const submit = (event: React.FormEvent) => {
+  const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     setError('');
     setDone('');
@@ -26,7 +26,7 @@ export default function PasswordPage() {
       setError('两次输入的新密码不一致');
       return;
     }
-    const result = auth.updatePassword(phone, oldPassword, newPassword, ticket.id, ticket.code);
+    const result = await auth.updatePassword(phone, oldPassword, newPassword, ticket.id, ticket.code);
     if (!result.ok) {
       setError(result.message);
       return;

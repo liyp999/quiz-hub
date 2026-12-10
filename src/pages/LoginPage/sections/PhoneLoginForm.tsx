@@ -11,10 +11,10 @@ export default function PhoneLoginForm({ onChallenge }: { onChallenge: (user: IU
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
 
-  const submit = (event: React.FormEvent) => {
+  const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     setError('');
-    const result = auth.verifyPassword(phone, password);
+    const result = await auth.verifyPassword(phone, password);
     if (result.ok && result.user) {
       onChallenge(result.user);
       return;

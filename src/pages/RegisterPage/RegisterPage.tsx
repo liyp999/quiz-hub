@@ -15,14 +15,14 @@ export default function RegisterPage() {
   const [confirm, setConfirm] = useState('');
   const [error, setError] = useState('');
 
-  const submit = (event: React.FormEvent) => {
+  const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     setError('');
     if (password !== confirm) {
       setError('两次输入的密码不一致');
       return;
     }
-    const result = auth.register(phone, nickname, password);
+    const result = await auth.register(phone, nickname, password);
     if (result.ok) {
       navigate('/', { replace: true });
       return;

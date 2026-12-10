@@ -257,7 +257,7 @@ export default function HomePage() {
       </section>
 
       <p className="mt-12 border-t border-border/50 pt-4 text-[11px] leading-relaxed text-muted-foreground">
-        答题记录、错题本和播放设置都保存在这台设备的浏览器里，换设备或清空站点数据会丢失。
+        答题记录与错题本存在服务端，登录同一账号换设备也能接着练；播放音量等偏好仍按本机设置。
       </p>
     </div>
   );

@@ -6,17 +6,17 @@ import type { IAuthResult, IUser, Provider } from '@/lib/auth';
 export interface IAuthApi {
   user: IUser | null;
   expiresAt: number | null;
-  register: (phone: string, nickname: string, password: string) => IAuthResult;
-  verifyPassword: (phone: string, password: string) => IAuthResult;
-  startThirdParty: (provider: Provider) => IAuthResult;
-  finishLogin: (userId: string, captchaId: string, code: string) => IAuthResult;
+  register: (phone: string, nickname: string, password: string) => Promise<IAuthResult>;
+  verifyPassword: (phone: string, password: string) => Promise<IAuthResult>;
+  startThirdParty: (provider: Provider) => Promise<IAuthResult>;
+  finishLogin: (userId: string, captchaId: string, code: string) => Promise<IAuthResult>;
   updatePassword: (
     phone: string,
     oldPassword: string,
     newPassword: string,
     captchaId: string,
     code: string,
-  ) => IAuthResult;
+  ) => Promise<IAuthResult>;
   signOut: () => void;
 }
 

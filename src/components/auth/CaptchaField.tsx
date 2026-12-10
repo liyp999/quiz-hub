@@ -9,31 +9,37 @@ interface ICaptchaFieldProps {
 }
 
 export default function CaptchaField({ onChange, inputId = 'captcha-input' }: ICaptchaFieldProps) {
-  const [captcha, setCaptcha] = useState<ICaptcha>(() => issueCaptcha());
+  const [captcha, setCaptcha] = useState<ICaptcha | null>(null);
   const [code, setCode] = useState('');
   const [left, setLeft] = useState(Math.ceil(CAPTCHA_TTL / 1000));
 
-  const refresh = useCallback(() => {
-    setCaptcha(issueCaptcha());
+  const refresh = useCallback(async () => {
+    const next = await issueCaptcha();
+    setCaptcha(next);
     setCode('');
-    setLeft(Math.ceil(CAPTCHA_TTL / 1000));
+    setLeft(Math.ceil((next.expiresAt - Date.now()) / 1000));
   }, []);
 
   useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  useEffect(() => {
+    if (!captcha) return;
     const timer = window.setInterval(() => {
       const rest = Math.ceil((captcha.expiresAt - Date.now()) / 1000);
       if (rest <= 0) {
-        refresh();
+        void refresh();
         return;
       }
       setLeft(rest);
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [captcha.expiresAt, refresh]);
+  }, [captcha, refresh]);
 
   useEffect(() => {
-    onChange({ code, id: captcha.id });
-  }, [code, captcha.id, onChange]);
+    if (captcha) onChange({ code, id: captcha.id });
+  }, [code, captcha, onChange]);
 
   return (
     <div className="space-y-2">
@@ -49,12 +55,16 @@ export default function CaptchaField({ onChange, inputId = 'captcha-input' }: IC
         />
         <button
           type="button"
-          onClick={refresh}
+          onClick={() => void refresh()}
           title="换一张"
           aria-label="换一张验证码"
           className="group relative shrink-0 overflow-hidden rounded-md border border-border bg-secondary"
         >
-          <img src={captcha.dataUrl} alt="图片验证码" className="block h-10 w-[132px]" />
+          {captcha ? (
+            <img src={captcha.dataUrl} alt="图片验证码" className="block h-10 w-[132px]" />
+          ) : (
+            <span className="block h-10 w-[132px] animate-pulse" />
+          )}
           <span className="absolute inset-0 grid place-items-center bg-card/80 text-foreground opacity-0 transition-opacity group-hover:opacity-100">
             <RefreshCw className="size-4" />
           </span>

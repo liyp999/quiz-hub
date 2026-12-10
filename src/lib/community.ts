@@ -1,13 +1,13 @@
-// EXPORTS: IPost, IReply, readPosts, addPost, toggleLike, addReply, removePost
+// EXPORTS: IPost, IReply, readPosts, addPost, toggleLike, addReply, removePost, hydrateCommunity, resetCommunityMirror
+//
+// 交流区：服务端 SQLite 为准，所有人共享；浏览器保留镜像供同步函数即时读取。
+// 写操作先更新镜像再后台打 API；登录后 hydrateCommunity() 拉取全量。
+// 首次离线时用种子数据兜底，保证页面不空。
 
-/**
- * 交流区：帖子与回复都存在本机浏览器 localStorage 里。
- * 这是单机留言板——别人看不到你的帖子，换设备也不会同步。
- * 要真正多人共用，得等上云接后端。
- */
+import { apiGet, apiPost, apiDelete } from '@/lib/api';
 
 const NS = 'quiz-hub';
-const POSTS_KEY = 'community-posts';
+const MIRROR_KEY = `${NS}:community-mirror`;
 
 export interface IReply {
   id: string;
@@ -25,153 +25,116 @@ export interface IPost {
   likes: number;
   liked: boolean;
   replies: IReply[];
+  ownerId?: string;
 }
 
 function seed(): IPost[] {
   const now = Date.now();
   return [
     {
-      id: 'seed-1',
-      author: '夜读 0512',
-      title: '资料分析有没有提速的笨办法？',
+      id: 'seed-1', author: '夜读 0512', title: '资料分析有没有提速的笨办法？',
       body: '一套资料分析我总要 25 分钟，正确率还行但严重拖时间。试过先看题干再看材料，感觉反而更乱。有没有人练到 15 分钟以内的，是怎么分配时间的？',
-      at: now - 1000 * 60 * 60 * 20,
-      likes: 12,
-      liked: false,
-      replies: [
-        {
-          id: 'seed-1-r1',
-          author: '夜读 7788',
-          body: '先扫一遍材料把「时间、单位、主体」标出来，再看题，能省一半回看。',
-          at: now - 1000 * 60 * 60 * 19,
-        },
-      ],
+      at: now - 1000 * 60 * 60 * 20, likes: 12, liked: false,
+      replies: [{ id: 'seed-1-r1', author: '夜读 7788', body: '先扫一遍材料把「时间、单位、主体」标出来，再看题，能省一半回看。', at: now - 1000 * 60 * 60 * 19 }],
     },
     {
-      id: 'seed-2',
-      author: '夜读 3301',
-      title: '六级听力跟不上，求一个能坚持的练法',
+      id: 'seed-2', author: '夜读 3301', title: '六级听力跟不上，求一个能坚持的练法',
       body: '精听一篇要花一小时，坚持了三天就断了。有没有那种每天 20 分钟、但确实能提分的做法？',
-      at: now - 1000 * 60 * 60 * 9,
-      likes: 8,
-      liked: false,
-      replies: [],
+      at: now - 1000 * 60 * 60 * 9, likes: 8, liked: false, replies: [],
     },
     {
-      id: 'seed-3',
-      author: '夜读 2046',
-      title: '错题本按「错误类型」分，比按科目分好用',
+      id: 'seed-3', author: '夜读 2046', title: '错题本按「错误类型」分，比按科目分好用',
       body: '我把错题重新打标：概念不清 / 算错 / 看错题 / 蒙对。两周后发现「看错题」占了一半，先改这个习惯，正确率立刻上来了。',
-      at: now - 1000 * 60 * 60 * 3,
-      likes: 21,
-      liked: false,
+      at: now - 1000 * 60 * 60 * 3, likes: 21, liked: false,
       replies: [
-        {
-          id: 'seed-3-r1',
-          author: '夜读 0512',
-          body: '这个分类思路好，比单纯刷题数量有用多了。',
-          at: now - 1000 * 60 * 60 * 2,
-        },
-        {
-          id: 'seed-3-r2',
-          author: '夜读 7788',
-          body: '我加了一类「知识点没学过」，一眼能看出该回去补哪一章。',
-          at: now - 1000 * 60 * 60 * 1,
-        },
+        { id: 'seed-3-r1', author: '夜读 0512', body: '这个分类思路好，比单纯刷题数量有用多了。', at: now - 1000 * 60 * 60 * 2 },
+        { id: 'seed-3-r2', author: '夜读 7788', body: '我加了一类「知识点没学过」，一眼能看出该回去补哪一章。', at: now - 1000 * 60 },
       ],
     },
     {
-      id: 'seed-4',
-      author: '夜读 9902',
-      title: '晚上 22 点以后脑子就锈了，要不要改成早起？',
+      id: 'seed-4', author: '夜读 9902', title: '晚上 22 点以后脑子就锈了，要不要改成早起？',
       body: '熬夜刷题效率越来越低，但早上起不来。想听听真实体验，早起真的比熬夜划算吗？',
-      at: now - 1000 * 60 * 45,
-      likes: 5,
-      liked: false,
-      replies: [],
+      at: now - 1000 * 60 * 45, likes: 5, liked: false, replies: [],
     },
   ];
 }
 
-function read(key: string): IPost[] | null {
+let mirror: IPost[] = loadMirror();
+
+function loadMirror(): IPost[] {
   try {
-    const raw = localStorage.getItem(`${NS}:${key}`);
-    return raw ? (JSON.parse(raw) as IPost[]) : null;
+    const raw = localStorage.getItem(MIRROR_KEY);
+    if (raw) return JSON.parse(raw) as IPost[];
   } catch {
-    return null;
+    /* ignore */
+  }
+  return seed();
+}
+
+function persist() {
+  try {
+    localStorage.setItem(MIRROR_KEY, JSON.stringify(mirror));
+  } catch {
+    /* 隐私模式静默降级 */
   }
 }
 
-function write(posts: IPost[]) {
+/** 从服务端拉取全部帖子覆盖本地镜像。登录成功后调用。 */
+export async function hydrateCommunity(): Promise<void> {
   try {
-    localStorage.setItem(`${NS}:${POSTS_KEY}`, JSON.stringify(posts));
+    const data = await apiGet<{ posts: IPost[] }>('/community/posts');
+    mirror = data.posts ?? [];
+    persist();
   } catch {
-    /* 隐私模式下静默降级 */
+    /* 离线时保留本地镜像 */
   }
+}
+
+export function resetCommunityMirror() {
+  mirror = seed();
+  persist();
 }
 
 export function readPosts(): IPost[] {
-  const stored = read(POSTS_KEY);
-  if (stored) return stored;
-  const initial = seed();
-  write(initial);
-  return initial;
+  return mirror;
 }
 
 export function addPost(author: string, title: string, body: string): IPost[] {
-  const posts = readPosts();
   const post: IPost = {
-    id: `p-${Date.now().toString(36)}`,
-    author,
-    title: title.trim(),
-    body: body.trim(),
-    at: Date.now(),
-    likes: 0,
-    liked: false,
-    replies: [],
+    id: `p-local-${Date.now().toString(36)}`,
+    author, title: title.trim(), body: body.trim(), at: Date.now(),
+    likes: 0, liked: false, replies: [],
   };
-  const next = [post, ...posts];
-  write(next);
-  return next;
+  mirror = [post, ...mirror];
+  persist();
+  void apiPost('/community/posts', { title: post.title, body: post.body }).catch(() => undefined);
+  return mirror;
 }
 
 export function toggleLike(postId: string): IPost[] {
-  const posts = readPosts().map((post) =>
+  mirror = mirror.map((post) =>
     post.id === postId
-      ? {
-          ...post,
-          liked: !post.liked,
-          likes: post.likes + (post.liked ? -1 : 1),
-        }
+      ? { ...post, liked: !post.liked, likes: post.likes + (post.liked ? -1 : 1) }
       : post,
   );
-  write(posts);
-  return posts;
+  persist();
+  void apiPost(`/community/posts/${encodeURIComponent(postId)}/like`).catch(() => undefined);
+  return mirror;
 }
 
 export function addReply(postId: string, author: string, body: string): IPost[] {
-  const posts = readPosts().map((post) =>
-    post.id === postId
-      ? {
-          ...post,
-          replies: [
-            ...post.replies,
-            {
-              id: `r-${Date.now().toString(36)}`,
-              author,
-              body: body.trim(),
-              at: Date.now(),
-            },
-          ],
-        }
-      : post,
+  const reply: IReply = { id: `r-local-${Date.now().toString(36)}`, author, body: body.trim(), at: Date.now() };
+  mirror = mirror.map((post) =>
+    post.id === postId ? { ...post, replies: [...post.replies, reply] } : post,
   );
-  write(posts);
-  return posts;
+  persist();
+  void apiPost(`/community/posts/${encodeURIComponent(postId)}/replies`, { body: body.trim() }).catch(() => undefined);
+  return mirror;
 }
 
 export function removePost(postId: string): IPost[] {
-  const posts = readPosts().filter((post) => post.id !== postId);
-  write(posts);
-  return posts;
+  mirror = mirror.filter((post) => post.id !== postId);
+  persist();
+  void apiDelete(`/community/posts/${encodeURIComponent(postId)}`).catch(() => undefined);
+  return mirror;
 }
