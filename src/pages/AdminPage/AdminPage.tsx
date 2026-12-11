@@ -39,6 +39,7 @@ const NAV = [
 export default function AdminPage() {
   const auth = useAuth();
   const [sudoUntil, setSudoUntil] = useState(0);
+  const [adminPhone, setAdminPhone] = useState('');
   const [sudoOpen, setSudoOpen] = useState(false);
   const [password, setPassword] = useState('');
   const [sudoBusy, setSudoBusy] = useState(false);
@@ -49,7 +50,10 @@ export default function AdminPage() {
 
   useEffect(() => {
     getAdminMe()
-      .then((data) => setSudoUntil(data.sudoUntil || 0))
+      .then((data) => {
+        setSudoUntil(data.sudoUntil || 0);
+        setAdminPhone(data.admin?.phone || '');
+      })
       .catch(() => undefined);
   }, []);
 
@@ -80,7 +84,11 @@ export default function AdminPage() {
     try {
       const result = await sudo(password);
       if (!result.ok) {
-        setSudoError(result.message);
+        setSudoError(
+          result.message.includes('密码不对')
+            ? '密码不对：请输入当前账号的登录密码（与登录时一致）。若浏览器自动填充了其它密码，请先清空输入框再手动输入。'
+            : result.message,
+        );
         return;
       }
       setSudoUntil(result.sudoUntil || 0);
@@ -199,13 +207,15 @@ export default function AdminPage() {
           >
             <h2 className="font-serif text-base">确认是本人</h2>
             <p className="mt-1 text-[12px] leading-5 text-muted-foreground">
-              这个操作影响面较大，请重新输入自己的密码。验证后 15 分钟内不再重复询问。
+              这个操作影响面较大，请输入<strong className="font-medium text-foreground">当前登录账号{adminPhone ? `（${adminPhone}）` : ''}的登录密码</strong>，和登录时用的一样。验证后 15 分钟内不再重复询问。
             </p>
             <Input
               autoFocus
               type="password"
-              autoComplete="current-password"
-              placeholder="当前账号的密码"
+              name="quizhub-sudo-password"
+              autoComplete="off"
+              data-lpignore="true"
+              placeholder="当前账号的登录密码"
               className="mt-4"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
