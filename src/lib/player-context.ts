@@ -1,6 +1,5 @@
 import { createContext, useContext } from 'react';
 import type { ITrack } from '@/data/tracks';
-import type { ITune } from '@/data/playlist';
 
 // EXPORTS: IPlayerApi, PlayerContext, usePlayer
 
@@ -13,8 +12,6 @@ export interface IPlayerApi {
   duration: number;
   volume: number;
   repeat: boolean;
-  /** 华语金曲里已经导入过音频的曲目 id */
-  importedTuneIds: string[];
   playAt: (index: number) => void;
   toggle: () => void;
   next: () => void;
@@ -22,11 +19,8 @@ export interface IPlayerApi {
   seek: (seconds: number) => void;
   changeVolume: (value: number) => void;
   toggleRepeat: () => void;
-  importFiles: (files: FileList | null) => void;
-  /** 为华语金曲里的一首歌绑定本地音频，成功后自动开播 */
-  attachTune: (tune: ITune, file: File) => void;
-  /** 播放已经导入过的曲目；未导入返回 false */
-  playTune: (tune: ITune) => boolean;
+  /** 播放一首站内曲目（传曲目 ID） */
+  playTune: (tuneId: string) => boolean;
 }
 
 export const PlayerContext = createContext<IPlayerApi | null>(null);

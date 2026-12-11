@@ -1,9 +1,10 @@
-import { useState } from 'react';
-import { Heart, MessageSquare, Send, Trash2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Flag, Heart, Lock, MessageSquare, Send, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import ReportDialog from '@/components/community/ReportDialog';
 import { useAuth } from '@/lib/auth-context';
 import {
   readPosts,
@@ -35,12 +36,52 @@ function Avatar({ name }: { name: string }) {
 export default function CommunityPage() {
   const auth = useAuth();
   const me = auth.user?.nickname ?? '匿名同学';
+
+  // 通知面板点击后定位到目标帖子：同页时靠自定义事件，跨页时挂载后读 sessionStorage
+  useEffect(() => {
+    const focusPost = () => {
+      let raw: string | null = null;
+      try {
+        raw = sessionStorage.getItem('quiz-hub:focus-post');
+        if (raw) sessionStorage.removeItem('quiz-hub:focus-post');
+      } catch {
+        return;
+      }
+      if (!raw) return;
+      let target: { id: string; reply: boolean };
+      try {
+        target = JSON.parse(raw);
+      } catch {
+        return;
+      }
+      if (!target?.id) return;
+      window.setTimeout(() => {
+        const el = document.getElementById(`post-${target.id}`);
+        if (!el) return;
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        setFocusedId(target.id);
+        if (target.reply) setReplyingTo(target.id);
+        window.setTimeout(() => setFocusedId(null), 4000);
+      }, 80);
+    };
+    focusPost();
+    window.addEventListener('quiz-hub:focus-post', focusPost);
+    return () => window.removeEventListener('quiz-hub:focus-post', focusPost);
+  }, []);
   const [posts, setPosts] = useState<IPost[]>(readPosts);
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [error, setError] = useState('');
   const [replyingTo, setReplyingTo] = useState<string | null>(null);
   const [replyDraft, setReplyDraft] = useState('');
+  const [focusedId, setFocusedId] = useState<string | null>(null);
+  const [reportTarget, setReportTarget] = useState<{ type: 'post' | 'reply'; id: string } | null>(null);
+  const [notice, setNotice] = useState('');
+
+  const flash = (message: string) => {
+    setNotice(message);
+    window.setTimeout(() => setNotice(''), 3000);
+  };
 
   const publish = (event: React.FormEvent) => {
     event.preventDefault();
@@ -76,7 +117,7 @@ export default function CommunityPage() {
         自习室的<span className="marker">交流区</span>
       </h1>
       <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted-foreground">
-        聊聊刷题方法、错题归因和时间安排。发帖、点赞、回复都存到服务端，所有同学共享同一个自习室。
+        聊聊刷题方法、错题归因和时间安排。发帖、点赞、回复都在这里，所有同学共享同一个自习室。
       </p>
 
       <form onSubmit={publish} className="mt-8 rounded-xl border border-border bg-card p-4 md:p-5">
@@ -135,7 +176,16 @@ export default function CommunityPage() {
       ) : (
         <ul className="mt-3 space-y-3">
           {posts.map((post) => (
-            <li key={post.id} className="rounded-xl border border-border bg-card p-4 md:p-5">
+            <li
+            key={post.id}
+            id={`post-${post.id}`}
+            className={cn(
+              'scroll-mt-24 rounded-xl border bg-card p-4 transition-all md:p-5',
+              focusedId === post.id
+                ? 'border-primary ring-2 ring-primary/50'
+                : 'border-border',
+            )}
+          >
               <div className="flex items-start gap-3">
                 <Avatar name={post.author} />
                 <div className="min-w-0 flex-1">
@@ -162,12 +212,28 @@ export default function CommunityPage() {
                     </button>
                     <button
                       type="button"
+                      disabled={post.locked}
                       onClick={() => setReplyingTo(replyingTo === post.id ? null : post.id)}
-                      className="inline-flex items-center gap-1 text-muted-foreground transition-colors hover:text-foreground"
+                      className={cn(
+                        'inline-flex items-center gap-1 transition-colors',
+                        post.locked
+                          ? 'cursor-not-allowed text-muted-foreground/60'
+                          : 'text-muted-foreground hover:text-foreground',
+                      )}
                     >
-                      <MessageSquare className="size-3.5" />
-                      {post.replies.length} 条回复
+                      {post.locked ? <Lock className="size-3.5" /> : <MessageSquare className="size-3.5" />}
+                      {post.locked ? '已锁定' : `${post.replies.length} 条回复`}
                     </button>
+                    {post.ownerId !== auth.user?.id ? (
+                      <button
+                        type="button"
+                        onClick={() => setReportTarget({ type: 'post', id: post.id })}
+                        className="inline-flex items-center gap-1 text-muted-foreground transition-colors hover:text-foreground"
+                      >
+                        <Flag className="size-3.5" />
+                        举报
+                      </button>
+                    ) : null}
                     {post.author === me ? (
                       <button
                         type="button"
@@ -184,10 +250,21 @@ export default function CommunityPage() {
                     <ul className="mt-3 space-y-2 border-l-2 border-accent/40 pl-3">
                       {post.replies.map((item) => (
                         <li key={item.id} className="text-xs leading-relaxed">
-                          <span className="text-foreground">{item.author}</span>
-                          <span className="ml-2 font-mono text-[10px] text-muted-foreground">
-                            {timeLabel(item.at)}
-                          </span>
+                          <div className="flex items-baseline gap-2">
+                            <span className="text-foreground">{item.author}</span>
+                            <span className="font-mono text-[10px] text-muted-foreground">
+                              {timeLabel(item.at)}
+                            </span>
+                            {item.ownerId !== auth.user?.id ? (
+                              <button
+                                type="button"
+                                onClick={() => setReportTarget({ type: 'reply', id: item.id })}
+                                className="ml-auto text-[10px] text-muted-foreground transition-colors hover:text-foreground"
+                              >
+                                举报
+                              </button>
+                            ) : null}
+                          </div>
                           <p className="mt-0.5 text-muted-foreground">{item.body}</p>
                         </li>
                       ))}
@@ -218,6 +295,22 @@ export default function CommunityPage() {
           ))}
         </ul>
       )}
+
+      <ReportDialog
+        open={!!reportTarget}
+        targetType={reportTarget?.type ?? 'post'}
+        targetId={reportTarget?.id ?? ''}
+        onClose={() => setReportTarget(null)}
+        onResult={(message, ok) => flash(ok ? message : `没能提交：${message}`)}
+      />
+
+      {notice ? (
+        <div className="pointer-events-none fixed bottom-24 left-1/2 z-50 -translate-x-1/2 md:bottom-8">
+          <div className="rounded-md border border-primary-border bg-card px-3.5 py-2 text-[12px] text-foreground shadow-lg">
+            {notice}
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -16,6 +16,7 @@ import {
 import { QUESTION_MAP, STAGES } from '@/data/catalog';
 import type { StageId } from '@/data/catalog';
 import { clearWrong, removeWrong, wrongList } from '@/lib/progress';
+import { useCatalogReady } from '@/lib/use-catalog';
 import { cn } from '@/lib/utils';
 import WrongItem from './sections/WrongItem';
 
@@ -25,6 +26,7 @@ const FILTERS: Array<{ id: 'all' | StageId; label: string }> = [
 ];
 
 export default function ReviewPage() {
+  const catalogReady = useCatalogReady();
   const [entries, setEntries] = useState(wrongList);
   const [filter, setFilter] = useState<'all' | StageId>('all');
 
@@ -44,6 +46,19 @@ export default function ReviewPage() {
     setEntries([]);
     toast.success('错题本已清空');
   };
+
+  if (!catalogReady) {
+    return (
+      <div className="grid min-h-[60vh] place-items-center px-5">
+        <div className="flex flex-col items-center gap-3">
+          <span className="size-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+          <span className="font-mono text-[11px] tracking-widest text-muted-foreground">
+            题库加载中
+          </span>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-3xl px-5 pt-8 md:px-8 md:pt-12">

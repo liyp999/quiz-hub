@@ -86,6 +86,8 @@ export const apiPost = <T = any>(path: string, body?: unknown, auth = true) =>
   apiFetch<T>(path, { method: 'POST', body, auth });
 export const apiPut = <T = any>(path: string, body?: unknown, auth = true) =>
   apiFetch<T>(path, { method: 'PUT', body, auth });
+export const apiPatch = <T = any>(path: string, body?: unknown, auth = true) =>
+  apiFetch<T>(path, { method: 'PATCH', body, auth });
 export const apiDelete = <T = any>(path: string, auth = true) =>
   apiFetch<T>(path, { method: 'DELETE', auth });
 

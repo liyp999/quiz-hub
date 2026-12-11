@@ -1,0 +1,12 @@
+# 服务器依赖（Ubuntu 20.04 自带 Python 3.8）
+# 不锁死小版本，让 pip 自动挑选最后一个兼容 3.8 的版本：
+#   Pillow 会装 10.4.0（11.x 起要求 Python >=3.9）
+#   uvicorn 会装 0.30.x（0.31 起要求 Python >=3.9）
+fastapi>=0.115,<0.116
+uvicorn[standard]
+pydantic>=2.10,<3
+Pillow
+# 让 pydantic 在 Python 3.8 上求值 list[str] 等 3.9+ 注解语法
+eval_type_backport>=0.2.0
+# 管理端音频上传需要（Form/File 解析）
+python-multipart>=0.0.9

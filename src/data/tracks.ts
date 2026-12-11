@@ -4,11 +4,10 @@ export interface ITrack {
   id: string;
   title: string;
   artist: string;
-  /** 内置曲目写相对路径如 audio/x.mp3；本地导入的是 blob: 地址 */
+  /** 站内音频路径，如 audio/x.mp3 */
   src: string;
   tone: string;
   note: string;
-  local?: boolean;
 }
 
 export const TRACKS: ITrack[] = [

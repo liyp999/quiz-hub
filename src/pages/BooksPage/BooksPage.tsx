@@ -1,13 +1,15 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, BookMarked, Layers, LibraryBig, ScrollText, Sparkles } from 'lucide-react';
+import { ArrowRight, BookMarked, BookOpenText, Layers, LibraryBig, ScrollText, Sparkles } from 'lucide-react';
 import { STAGES, gradeName, subjectMeta } from '@/data/catalog';
 import type { StageId } from '@/data/catalog';
 import { BOOKS, CATEGORIES, TEXTBOOKS, KIND_ORDER } from '@/data/books';
 import { COMIC_SOURCES } from '@/data/comics';
 import { NOVELS } from '@/data/novels';
+import { fetchGujiStats } from '@/lib/guji';
 import { cn } from '@/lib/utils';
 import ComicsSection from './ComicsSection';
+import GujiSection from './GujiSection';
 import NovelsSection from './NovelsSection';
 
 const KIND_STYLE: Record<string, string> = {
@@ -15,17 +17,38 @@ const KIND_STYLE: Record<string, string> = {
   读物: 'border-primary/50 text-primary',
 };
 
-type Tab = 'books' | 'comics' | 'novels';
+type Tab = 'books' | 'guji' | 'comics' | 'novels';
 
 const TABS: Array<{ id: Tab; label: string; icon: typeof LibraryBig; hint: string }> = [
   { id: 'books', label: '图书', icon: LibraryBig, hint: '公版全文 · 点开就读' },
+  { id: 'guji', label: '古籍', icon: BookOpenText, hint: '全库书目 · 按章阅读' },
   { id: 'comics', label: '漫画', icon: Sparkles, hint: '正版平台 · 外链阅读' },
   { id: 'novels', label: '小说', icon: ScrollText, hint: '叙事作品 · 按章翻页' },
 ];
 
+const TAB_IDS: Tab[] = ['books', 'guji', 'comics', 'novels'];
+
 export default function BooksPage() {
-  const [tab, setTab] = useState<Tab>('books');
+  // 标签写进地址栏，刷新或分享链接都能回到同一个书架
+  const [tab, setTabState] = useState<Tab>(() => {
+    const fromUrl = (new URLSearchParams(window.location.search).get('tab') ?? '') as Tab;
+    return TAB_IDS.includes(fromUrl) ? fromUrl : 'books';
+  });
+  const setTab = (next: Tab) => {
+    setTabState(next);
+    const url = new URL(window.location.href);
+    url.searchParams.set('tab', next);
+    window.history.replaceState({}, '', url);
+  };
   const [category, setCategory] = useState('');
+  const [gujiTotal, setGujiTotal] = useState(0);
+
+  useEffect(() => {
+    fetchGujiStats()
+      .then((s) => setGujiTotal(s.total))
+      .catch(() => setGujiTotal(0));
+  }, []);
+
   const rows = category ? BOOKS.filter((b) => b.category === category) : BOOKS;
   const sorted = [...rows].sort((a, b) => {
     const ca = CATEGORIES.indexOf(a.category ?? CATEGORIES[0]);
@@ -46,6 +69,8 @@ export default function BooksPage() {
         <h1 className="mt-4 text-[1.85rem] leading-[1.2] text-foreground md:text-[2.6rem]">
           {tab === 'books' ? (
             <>想读哪本就点开，<br />直接<span className="text-aurora">翻页就读</span></>
+          ) : tab === 'guji' ? (
+            <>经史子集都在，<br /><span className="text-aurora">按章慢慢读</span></>
           ) : tab === 'comics' ? (
             <>换个口味，<br /><span className="text-aurora">去正版平台看漫画</span></>
           ) : (
@@ -55,9 +80,11 @@ export default function BooksPage() {
         <p className="mt-4 max-w-xl text-sm leading-relaxed text-muted-foreground">
           {tab === 'books'
             ? '不分学段、不分科目，只按体裁归类：蒙学、诗词、现代文学、古典小说、文言史传、山川工艺。每一本都是公版全文，点开就是阅读器。'
-            : tab === 'comics'
-              ? '站内不转载漫画正文，整理国内与海外正版平台的官方入口，点击在新标签页打开。免费范围以各平台页面为准。'
-              : '从古典名著到现代短篇，收录站内公版叙事作品。按题材筛选，点开直接进入全文阅读器，按章翻页。'}
+            : tab === 'guji'
+              ? '接公开书源的全库书目：经、史、子、集四部上千部公版古籍，可搜可筛，点开按篇阅读；书源有更新时会自动补进书架。'
+              : tab === 'comics'
+                ? '站内不转载漫画正文，整理国内与海外正版平台的官方入口，点击在新标签页打开。免费范围以各平台页面为准。'
+                : '从古典名著到现代短篇，收录站内公版叙事作品。按题材筛选，点开直接进入全文阅读器，按章翻页。'}
         </p>
 
         <div className="mt-5 flex flex-wrap items-center gap-2">
@@ -73,6 +100,17 @@ export default function BooksPage() {
               </span>
               <span className="glass rounded-full px-3 py-1 font-mono text-[11px] text-foreground/80">
                 另 {TEXTBOOKS.length} 本官方课本
+              </span>
+            </>
+          )}
+          {tab === 'guji' && (
+            <>
+              <span className="glass flex items-center gap-1.5 rounded-full px-3 py-1 font-mono text-[11px] text-foreground/80">
+                <BookOpenText className="size-3 text-primary" />
+                {gujiTotal ? `${gujiTotal} 部古籍` : '全库书目'}
+              </span>
+              <span className="glass rounded-full px-3 py-1 font-mono text-[11px] text-foreground/80">
+                经 · 史 · 子 · 集
               </span>
             </>
           )}
@@ -256,6 +294,7 @@ export default function BooksPage() {
         </div>
       )}
 
+      {tab === 'guji' && <div className="pt-6"><GujiSection /></div>}
       {tab === 'comics' && <div className="pt-6"><ComicsSection /></div>}
       {tab === 'novels' && <div className="pt-6"><NovelsSection /></div>}
     </div>

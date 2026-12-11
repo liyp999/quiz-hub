@@ -4,6 +4,26 @@ import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
+// 清理目录：优先直接删除；某些环境（沙箱、回收站不可用）会拦截大批量删除，
+// 此时把旧目录整体重命名进 node_modules/.cache（已被 git 忽略），效果等同清理，
+// 且不会让构建失败或把上一轮的调试文件带进部署产物。
+function clearDir(dir: string): void {
+  try {
+    fs.rmSync(dir, { recursive: true, force: true });
+    return;
+  } catch {
+    // 落到重命名兜底
+  }
+  try {
+    if (!fs.existsSync(dir)) return;
+    const cache = path.resolve(import.meta.dirname, 'node_modules/.cache');
+    fs.mkdirSync(cache, { recursive: true });
+    fs.renameSync(dir, path.join(cache, `build-old-${Date.now()}-${path.basename(dir)}`));
+  } catch (error) {
+    console.warn('[miaoda-output] 清理目录失败，改为覆盖写入:', error);
+  }
+}
+
 // ── 妙搭部署协议（参考《妙搭应用构建产物规范》）─────────────────────────
 // 构建期环境变量（托管构建时由部署链路自动注入；本地开发不需要，缺省回退）：
 //   MIAODA_CLIENT_BASE_PATH     应用路由根目录，如 /app/app_xxx
@@ -25,8 +45,10 @@ function miaodaOutputPlugin(): Plugin {
       const output = path.join(dist, 'output');
       const outputResource = path.join(dist, 'output_resource');
 
-      fs.rmSync(output, { recursive: true, force: true });
-      fs.rmSync(outputResource, { recursive: true, force: true });
+      // 清理旧产物失败不应让整个构建失败：某些环境（沙箱/回收站不可用）
+      // 删除会超时，此时继续覆盖写入即可，旧文件最多是多占点空间。
+      clearDir(output);
+      clearDir(outputResource);
       fs.mkdirSync(output, { recursive: true });
 
       // assets 之外的所有产物（index.html + public/ 平铺文件）→ 同源 output/
@@ -53,7 +75,7 @@ function miaodaOutputPlugin(): Plugin {
         JSON.stringify(routes, null, 2) + '\n',
       );
       // 清理中间产物，dist 只保留部署分层
-      fs.rmSync(client, { recursive: true, force: true });
+      clearDir(client);
     },
   };
 }
@@ -123,5 +145,8 @@ export default defineConfig(({ command }) => ({
   },
   build: {
     outDir: 'dist/client',
+    // 中间产物的清理由 miaoda-output 统一负责（带重命名兜底），
+    // 避免 vite 自己批量删除时在受限环境里卡住。
+    emptyOutDir: false,
   },
 }));

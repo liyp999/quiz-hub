@@ -43,6 +43,14 @@ export default function QuestionCard({
 
       <div className="px-5 py-6 md:px-7">
         <h2 className="text-base leading-[1.75] text-foreground md:text-lg">{question.stem}</h2>
+        {question.image ? (
+          <img
+            src={question.image}
+            alt="题目配图"
+            className="mt-3 max-h-64 max-w-full rounded-lg border border-border object-contain"
+            onError={(e) => { e.currentTarget.style.display = 'none'; }}
+          />
+        ) : null}
 
         <div className="mt-5 flex flex-col gap-2.5">
           {question.options.map((option, i) => {

@@ -26,13 +26,12 @@ export default function PhoneLoginForm({ onChallenge }: { onChallenge: (user: IU
     <form onSubmit={submit} className="space-y-4">
       <div className="space-y-1.5">
         <Label htmlFor="login-phone" className="text-xs text-muted-foreground">
-          手机号
+          账号
         </Label>
         <Input
           id="login-phone"
-          inputMode="numeric"
-          autoComplete="tel"
-          placeholder="11 位手机号"
+          autoComplete="username"
+          placeholder="手机号或用户名"
           value={phone}
           onChange={(event) => setPhone(event.target.value)}
         />

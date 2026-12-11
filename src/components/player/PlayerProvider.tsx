@@ -1,18 +1,43 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { toast } from 'sonner';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { PlayerContext } from '@/lib/player-context';
-import { assetUrl } from '@/lib/assets';
 import { loadSettings, saveSettings } from '@/lib/progress';
 import { TRACKS, type ITrack } from '@/data/tracks';
-import type { ITune } from '@/data/playlist';
+import { TUNES } from '@/data/playlist';
+import { fetchMusicTracks, type ITrackRow } from '@/lib/content';
 
 interface PlayerProviderProps {
   children: ReactNode;
 }
 
+/** 内置兜底曲目（服务端不可用时使用），与数据库迁移模板一致 */
+const FALLBACK_TRACKS: ITrack[] = [
+  ...TRACKS,
+  ...TUNES.map((tune) => ({
+    id: `tune-${tune.id}`,
+    title: tune.title,
+    artist: tune.artist,
+    src: tune.src,
+    tone: tune.tone,
+    note: tune.note,
+  })),
+];
+
+/** 服务端曲目行 -> 播放器条目。音频统一走 /api/audio/ 流。 */
+function rowToTrack(row: ITrackRow): ITrack {
+  const fileName = row.src.startsWith('audio/') ? row.src.slice(6) : row.src;
+  return {
+    id: row.id,
+    title: row.title,
+    artist: row.artist,
+    note: row.note,
+    tone: row.tone,
+    src: `/api/audio/${encodeURIComponent(fileName)}`,
+  };
+}
+
 export default function PlayerProvider({ children }: PlayerProviderProps) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const [tracks, setTracks] = useState<ITrack[]>(TRACKS);
+  const [tracks, setTracks] = useState<ITrack[]>(FALLBACK_TRACKS);
   const [index, setIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -21,14 +46,24 @@ export default function PlayerProvider({ children }: PlayerProviderProps) {
   const [repeat, setRepeat] = useState(() => loadSettings().repeat);
 
   const current = tracks[index] ?? null;
-  const importedTuneIds = tracks
-    .filter((track) => track.id.startsWith('tune-'))
-    .map((track) => track.id.slice('tune-'.length));
   const currentUrl = current
-    ? current.local
+    ? current.src.startsWith('/api/')
       ? current.src
-      : assetUrl(current.src)
+      : `${(import.meta.env.MIAODA_CLIENT_BASE_PATH || '').replace(/\/$/, '')}/${current.src.replace(/^\//, '')}`
     : '';
+
+  // 拉取服务端曲目；失败时保留内置兜底
+  useEffect(() => {
+    let alive = true;
+    fetchMusicTracks()
+      .then((data) => {
+        if (!alive || !Array.isArray(data.tracks) || data.tracks.length === 0) return;
+        setTracks(data.tracks.map(rowToTrack));
+        setIndex((prev) => Math.min(prev, data.tracks.length - 1));
+      })
+      .catch(() => { /* 离线/后端不可用：保留内置曲目 */ });
+    return () => { alive = false; };
+  }, []);
 
   useEffect(() => {
     const el = audioRef.current;
@@ -44,53 +79,23 @@ export default function PlayerProvider({ children }: PlayerProviderProps) {
     if (audioRef.current) audioRef.current.volume = volume;
   }, [volume]);
 
-  const tuneIndex = (tuneId: string) => {
-    const at = tracks.findIndex((track) => track.id === `tune-${tuneId}`);
-    return at >= 0 ? at : undefined;
-  };
-
-  const attachTune = (tune: ITune, file: File) => {
-    if (!file.type.startsWith('audio/')) {
-      toast.error('这个文件不是音频，换一个 mp3、m4a 或 wav 试试');
-      return;
-    }
-    const entry: ITrack = {
-      id: `tune-${tune.id}`,
-      title: tune.title,
-      artist: tune.artist,
-      src: URL.createObjectURL(file),
-      tone: tune.tone,
-      note: '版权曲目，音频来自你本机导入的文件，本次打开有效。',
-      local: true,
-    };
-    const at = tuneIndex(tune.id);
-    setTracks((prev) =>
-      at !== undefined
-        ? prev.map((track, i) => (i === at ? entry : track))
-        : [...prev, entry],
-    );
-    setIndex(at !== undefined ? at : tracks.length);
-    setProgress(0);
-    setDuration(0);
-    setIsPlaying(true);
-    toast.success(`《${tune.title}》已入列，正在播放`);
-  };
-
-  const playTune = (tune: ITune) => {
-    const at = tuneIndex(tune.id);
-    if (at === undefined) return false;
-    goTo(at);
-    return true;
-  };
-
-  const goTo = (target: number) => {
+  const goTo = useCallback((target: number) => {
     if (tracks.length === 0) return;
     const nextIndex = ((target % tracks.length) + tracks.length) % tracks.length;
     setIndex(nextIndex);
     setProgress(0);
     setDuration(0);
     setIsPlaying(true);
-  };
+  }, [tracks.length]);
+
+  const playTune = useCallback((tuneId: string) => {
+    // 服务端曲目 id 可能是 a1/b1，也可能是 tune-a1，两种都尝试匹配
+    const candidates = [`tune-${tuneId}`, tuneId];
+    const at = tracks.findIndex((track) => candidates.includes(track.id));
+    if (at < 0) return false;
+    goTo(at);
+    return true;
+  }, [tracks, goTo]);
 
   const player = {
     tracks,
@@ -101,8 +106,7 @@ export default function PlayerProvider({ children }: PlayerProviderProps) {
     duration,
     volume,
     repeat,
-    importedTuneIds,
-    playAt: (target: number) => goTo(target),
+    playAt: goTo,
     toggle: () => setIsPlaying((prev) => !prev),
     next: () => goTo(index + 1),
     prev: () => goTo(index - 1),
@@ -122,29 +126,7 @@ export default function PlayerProvider({ children }: PlayerProviderProps) {
       setRepeat(nextValue);
       saveSettings({ repeat: nextValue });
     },
-    tuneIndex,
-    attachTune,
     playTune,
-    importFiles: (files: FileList | null) => {
-      if (!files || files.length === 0) return;
-      const list = Array.from(files).filter((file) => file.type.startsWith('audio/'));
-      if (list.length === 0) {
-        toast.error('没有识别到音频文件，请选择 mp3、m4a、wav 等格式');
-        return;
-      }
-      const stamp = Date.now();
-      const added: ITrack[] = list.map((file, i) => ({
-        id: `local-${stamp}-${i}`,
-        title: file.name.replace(/\.[^.]+$/, ''),
-        artist: '本地导入',
-        src: URL.createObjectURL(file),
-        tone: 'bg-chart-4',
-        note: '来自你电脑里的文件，只在本机本次打开时有效。',
-        local: true,
-      }));
-      setTracks((prev) => [...prev, ...added]);
-      toast.success(`已加入 ${added.length} 首本地曲目`);
-    },
   };
 
   return (
@@ -154,12 +136,9 @@ export default function PlayerProvider({ children }: PlayerProviderProps) {
         ref={audioRef}
         src={currentUrl}
         preload="metadata"
-        onTimeUpdate={(event) =>
-          setProgress(event.currentTarget.currentTime)
-        }
-        onLoadedMetadata={(event) =>
-          setDuration(event.currentTarget.duration || 0)
-        }
+        onTimeUpdate={(event) => setProgress(event.currentTarget.currentTime)}
+        onLoadedMetadata={(event) => setDuration(event.currentTarget.duration || 0)}
+        onError={() => setIsPlaying(false)}
         onEnded={() => {
           const el = audioRef.current;
           if (!el) return;

@@ -13,6 +13,8 @@ export interface IQuestion {
   grade: string;
   topic: string;
   stem: string;
+  /** 题干配图（可直接用于 img src 的站内 URL），仅管理员补充的题目可能有 */
+  image?: string;
   options: string[];
   answer: number;
   explanation: string;

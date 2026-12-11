@@ -1,38 +1,58 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, ArrowUpRight, ChevronDown, Layers, Radio } from 'lucide-react';
 import {
-  QUESTIONS,
   QUESTION_MAP,
   STAGES,
+  TOTAL,
+  ensureStages,
   gradeGroups,
   questionMeta,
+  stageLoaded,
   stageMeta,
+  stageOfQuestionId,
   stageTotal,
   subjectTotals,
 } from '@/data/catalog';
 import type { StageId } from '@/data/catalog';
+import AnnouncementBar from '@/components/AnnouncementBar';
 import { readAnswers, todayStats, wrongList } from '@/lib/progress';
 import { readPosts } from '@/lib/community';
 import StageTabs from './sections/StageTabs';
 import SubjectCard from './sections/SubjectCard';
 
-function dateLabel(): string {
-  return new Intl.DateTimeFormat('zh-CN', {
-    month: 'long',
-    day: 'numeric',
-    weekday: 'long',
-  }).format(new Date());
-}
-
 export default function HomePage() {
   const navigate = useNavigate();
-  const [label] = useState(dateLabel);
   const [today] = useState(todayStats);
   const [wrong] = useState(wrongList);
   const [answers] = useState(readAnswers);
   const [posts] = useState(readPosts);
   const [stage, setStage] = useState<StageId>('primary');
+  // 最近错题只用前 3 条题干：按题目 ID 前缀只加载涉及的学段，
+  // 不再在首页挂载时拉全量 6 个题库（约 4MB）。统计走轻量索引，无需题库。
+  const [bankReady, setBankReady] = useState(false);
+  useEffect(() => {
+    const stages = [
+      ...new Set(
+        wrong
+          .slice(0, 3)
+          .map((entry) => stageOfQuestionId(entry.id))
+          .filter((s): s is StageId => s !== null),
+      ),
+    ];
+    if (!stages.length) return;
+    if (stages.every(stageLoaded)) {
+      setBankReady(true);
+      return;
+    }
+    let alive = true;
+    void ensureStages(stages)
+      .then(() => alive && setBankReady(true))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   const recentWrong = wrong.slice(0, 3);
   const rate = today.answered > 0 ? Math.round((today.correct / today.answered) * 100) : null;
@@ -56,15 +76,17 @@ export default function HomePage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="flex items-center gap-2 font-mono text-[11px] tracking-[0.18em] text-foreground/80">
             <span className="size-1.5 animate-pulse rounded-full bg-primary shadow-[0_0_12px_var(--primary)]" />
-            NIGHT STUDY · {label}
+            NIGHT STUDY · 自习室
           </p>
-          <Link
-            to="/music"
-            className="glass flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] text-muted-foreground transition-colors hover:text-foreground"
-          >
-            <Radio className="size-3.5 text-primary" />
-            边做题边听点声音
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              to="/music"
+              className="glass flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] text-muted-foreground transition-colors hover:text-foreground"
+            >
+              <Radio className="size-3.5 text-primary" />
+              边做题边听点声音
+            </Link>
+          </div>
         </div>
 
         <h1 className="mt-8 max-w-2xl text-[2.15rem] leading-[1.16] text-foreground md:text-[3.35rem] md:leading-[1.12]">
@@ -87,7 +109,7 @@ export default function HomePage() {
             {subjectCount} 个科目
           </span>
           <span className="glass rounded-full px-3 py-1 font-mono text-[11px] text-foreground/80">
-            {QUESTIONS.length} 道题
+            {TOTAL} 道题
           </span>
           <span className="glass rounded-full px-3 py-1 font-mono text-[11px] text-foreground/80">
             {wrong.length} 道待复习
@@ -145,6 +167,8 @@ export default function HomePage() {
         </div>
       </div>
 
+      <AnnouncementBar />
+
       <section id="subjects" className="mt-10">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -190,7 +214,7 @@ export default function HomePage() {
         </p>
       </section>
 
-      {recentWrong.length > 0 ? (
+      {bankReady && recentWrong.length > 0 ? (
         <section className="mt-12">
           <div className="flex items-end justify-between">
             <h2 className="text-xl text-foreground">最近错的三道</h2>
@@ -257,7 +281,7 @@ export default function HomePage() {
       </section>
 
       <p className="mt-12 border-t border-border/50 pt-4 text-[11px] leading-relaxed text-muted-foreground">
-        答题记录与错题本存在服务端，登录同一账号换设备也能接着练；播放音量等偏好仍按本机设置。
+        答题记录与错题本跟着账号走，换设备登录也能接着练；播放音量等偏好按本机设置。
       </p>
     </div>
   );

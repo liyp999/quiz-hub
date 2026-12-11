@@ -2,6 +2,7 @@ import { useState, useMemo, useEffect, type ReactNode } from 'react';
 import { AuthContext } from '@/lib/auth-context';
 import { hydrateProgress, resetProgressMirror } from '@/lib/progress';
 import { hydrateCommunity, resetCommunityMirror } from '@/lib/community';
+import { startSyncQueue, flushQueue, clearQueue } from '@/lib/sync-queue';
 import {
   currentUser,
   sessionExpiresAt,
@@ -11,6 +12,9 @@ import {
   verifyPassword,
   loginWithThirdParty,
   finishLogin,
+  getOAuthStatus,
+  startOAuth,
+  exchangeOAuthTicket,
   changePassword,
   type IUser,
   type IAuthResult,
@@ -22,13 +26,21 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
   // 首屏先等会话校验和服务端数据拉取完成，避免页面读到未填充的镜像
   const [ready, setReady] = useState(false);
 
+  // 启动离线写队列：网络恢复或定时重放失败的操作
+  useEffect(() => startSyncQueue(), []);
+
   // 挂载后向服务端校验会话：有效则以服务端数据为准，无效则清除本地登录态。
   useEffect(() => {
     let alive = true;
     refreshSession().then(async (fresh) => {
-      if (fresh) {
-        // 已登录：从服务端拉取进度与交流区，覆盖本地镜像
-        await Promise.all([hydrateProgress(), hydrateCommunity()]);
+      // 已登录：从服务端拉取进度与交流区，覆盖本地镜像。
+      // 题库走独立动态 chunk，不阻塞首屏；统计已预生成索引，刷题页自行等待题库就绪。
+      // 弱口令账号的业务接口会被服务端 403，这里直接跳过，先去改密。
+      if (fresh && !fresh.passwordWeak) {
+        // 先把上次遗留的离线写操作补传到服务端，再用服务端数据覆盖镜像，
+        // 否则 hydrate 会把尚未同步的本地改动冲掉。
+        await flushQueue();
+        await Promise.allSettled([hydrateProgress(), hydrateCommunity()]);
       }
       if (!alive) return;
       setUser(fresh);
@@ -62,6 +74,9 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
       },
       verifyPassword: (phone: string, password: string) => verifyPassword(phone, password),
       startThirdParty: (provider: 'wechat' | 'qq') => loginWithThirdParty(provider),
+      getOAuthStatus,
+      startOAuth,
+      exchangeOAuthTicket,
       finishLogin: async (userId: string, captchaId: string, code: string): Promise<IAuthResult> => {
         const result = await finishLogin(userId, captchaId, code);
         if (result.ok && result.user) {
@@ -78,8 +93,15 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
         captchaId: string,
         code: string,
       ) => changePassword(phone, oldPassword, newPassword, captchaId, code),
+      refreshUser: async () => {
+        // 改密成功后调用：服务端已清掉 pwd_weak，这里同步回来解除拦截
+        const fresh = await refreshSession();
+        setUser(fresh);
+        setExpiresAt(fresh ? sessionExpiresAt() : null);
+      },
       signOut: () => {
         logout();
+        clearQueue();
         resetProgressMirror();
         resetCommunityMirror();
         setUser(null);

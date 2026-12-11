@@ -12,8 +12,8 @@ export default function MusicPage() {
         做题的时候，<span className="marker">耳朵别闲着</span>
       </h1>
       <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted-foreground">
-        十一首几乎没有旋律起伏的氛围曲与白噪音，戴上耳机就能一路刷下去。想听周杰伦、王力宏，
-        下面两套歌单已经把曲目排好了，导入你自己的音频文件就能播放。
+        十一首几乎没有旋律起伏的氛围曲与白噪音，加上两套原创轻音乐曲单——音频全部站内自带，
+        点一下就能听，戴上耳机就能一路刷下去。
       </p>
 
       <NowPlaying />
@@ -21,8 +21,8 @@ export default function MusicPage() {
       <TuneList />
 
       <p className="mt-10 border-t border-border pt-4 text-[11px] leading-relaxed text-muted-foreground">
-        内置曲目为本站生成的氛围音乐；华语金曲只提供曲目单，原曲音频需你自行导入。
-        本地导入的歌曲只在本机本次打开期间有效，刷新页面后会从列表里消失，但不会影响答题记录。
+        以上曲目音频均为本站原创、随产品自带，无需你准备任何文件，也不会占用本地空间。
+        戴上耳机，挑一首当背景音就好。
       </p>
     </div>
   );

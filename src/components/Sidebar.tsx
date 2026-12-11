@@ -1,4 +1,5 @@
 import { Link, NavLink, useLocation } from 'react-router-dom';
+import StudyClock from '@/components/StudyClock';
 import { AudioLines, BookOpenCheck, LibraryBig, MessagesSquare, NotebookPen, Pause, Play, UserRound } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { usePlayer } from '@/lib/player-context';
@@ -19,14 +20,20 @@ export default function Sidebar() {
   const auth = useAuth();
 
   return (
-    <aside className="glass fixed left-0 top-0 bottom-[72px] z-30 hidden w-[248px] flex-col rounded-none border-y-0 border-l-0 px-5 py-6 md:flex">
-      <div className="flex items-center gap-3">
+    <aside className="glass fixed left-0 top-0 bottom-[72px] z-30 hidden w-[248px] flex-col overflow-hidden rounded-none border-y-0 border-l-0 px-5 py-6 md:flex">
+      <div className="flex shrink-0 items-center gap-3">
         <div className="relative grid size-10 place-items-center rounded-md bg-primary text-primary-foreground shadow-[0_0_24px_-4px_var(--primary)]">
           <BookOpenCheck className="size-5" />
         </div>
+        <div className="min-w-0">
+          <p className="truncate font-serif text-[15px] leading-tight text-foreground">夜自习</p>
+          <p className="truncate font-mono text-[10px] tracking-[0.14em] text-muted-foreground">
+            NIGHT STUDY
+          </p>
+        </div>
       </div>
 
-      <nav className="mt-9 flex flex-col gap-1">
+      <nav className="mt-7 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto pr-0.5">
         {NAV.map(({ path, label, hint, icon: Icon }) => {
           const active = path === '/' ? pathname === '/' : pathname.startsWith(path);
           return (
@@ -49,7 +56,9 @@ export default function Sidebar() {
         })}
       </nav>
 
-      <div className="mt-auto">
+      <StudyClock className="mt-3 shrink-0" />
+
+      <div className="mt-3 shrink-0">
         <Link
           to="/account"
           className="flex items-center gap-2.5 rounded-md px-3 py-2 transition-colors hover:bg-card/60"

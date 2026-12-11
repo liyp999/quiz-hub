@@ -8,6 +8,9 @@ dist/
 build/
 */build/
 
+# 部署发布包（构建产物，走 scp 或 GitHub Release，不进源码库）
+deploy/*.tar.gz
+
 # Environment files
 .env.local
 
@@ -69,3 +72,6 @@ server/data/
 server/__pycache__/
 __pycache__/
 *.pyc
+
+# 字体子集化的源字体缓存（约 43MB）
+scripts/fonts/.cache/

@@ -1,0 +1,36 @@
+/**
+ * 自托管子集化字体（由 scripts/fonts/build_fonts.py 生成）。
+ *
+ * 为什么不用原来的远程 @import：
+ * 1. 原来只声明了 400 一个字重，站点里 43 处 font-medium、7 处 font-semibold 全部无效；
+ * 2. 原来加载的是未子集化的完整 TTF（4.6MB + 6.3MB ≈ 10.9MB）。
+ *
+ * 现在三个文件都按站点实际用字裁剪并本地托管：
+ * 正文无衬线保留 400–700 可变轴（一个文件覆盖全部字重，粗体不再由浏览器合成），
+ * 衬线固定 400（只用于 h1–h3），等宽只有 29KB。
+ * 源字体更新后重新跑脚本即可，无需改这里。
+ */
+@font-face {
+  font-family: 'Noto Sans SC';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('./assets/fonts/noto-sans-sc.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Noto Serif SC';
+  font-style: normal;
+  /* 固定字重：衬线只用于 h1–h3，保留可变轴要多付 800KB，不划算 */
+  font-weight: 400;
+  font-display: swap;
+  src: url('./assets/fonts/noto-serif-sc.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('./assets/fonts/jetbrains-mono.woff2') format('woff2');
+}

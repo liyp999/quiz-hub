@@ -37,7 +37,7 @@ export default function AuthShell({ kicker, title, subtitle, children, footer }:
         </div>
 
         <p className="mt-5 text-center font-mono text-[10px] leading-relaxed tracking-wider text-muted-foreground">
-          Python 后端驱动 · 数据云端同步
+          夜自习 · 把每道错题弄懂
         </p>
       </div>
     </div>

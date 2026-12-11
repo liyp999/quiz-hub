@@ -3,9 +3,10 @@ import { LogOut, KeyRound, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/lib/auth-context';
 import InstallCard from './sections/InstallCard';
+import StudyStats from './sections/StudyStats';
 
 const PROVIDER_LABEL: Record<string, string> = {
-  phone: '手机号账号',
+  phone: '账号登录',
   wechat: '微信登录',
   qq: 'QQ 登录',
 };
@@ -61,7 +62,7 @@ export default function AccountPage() {
           </div>
           <div>
             <p className="text-[11px] text-muted-foreground">数据存放</p>
-            <p className="mt-0.5 text-sm font-medium text-foreground">Python 服务端数据库</p>
+            <p className="mt-0.5 text-sm font-medium text-foreground">跟随账号，换设备也在</p>
           </div>
           <div className="sm:col-span-2">
             <p className="text-[11px] text-muted-foreground">登录校验</p>
@@ -73,6 +74,14 @@ export default function AccountPage() {
         </div>
 
         <div className="mt-6 flex flex-wrap gap-2">
+          {user.role === 'super_admin' ? (
+            <Button asChild>
+              <Link to="/admin">
+                <ShieldCheck className="size-4" />
+                运营后台
+              </Link>
+            </Button>
+          ) : null}
           {user.phone ? (
             <Button asChild variant="outline">
               <Link to="/password">
@@ -87,13 +96,20 @@ export default function AccountPage() {
           </Button>
         </div>
 
+        {user.role === 'super_admin' ? (
+          <p className="mt-3 text-[11px] text-muted-foreground">
+            当前身份：<span className="text-primary">超级管理员</span>，可管理用户、内容与系统。
+          </p>
+        ) : null}
+
         {!user.phone ? (
           <p className="mt-4 text-[11px] leading-relaxed text-muted-foreground">
-            第三方登录的演示账号没有本地密码，想用密码登录请用手机号注册一个账号。
+            当前账号通过第三方授权登录，没有设置密码。如需用密码登录，请用账号注册一个。
           </p>
         ) : null}
       </div>
 
+      <StudyStats />
       <InstallCard />
     </div>
   );

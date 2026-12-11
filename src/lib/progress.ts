@@ -1,4 +1,4 @@
-// EXPORTS: recordAttempt, readAnswers, wrongList, removeWrong, clearWrong, todayStats, overallStats, loadSettings, saveSettings, hydrateProgress
+// EXPORTS: recordAttempt, readAnswers, wrongList, removeWrong, clearWrong, todayStats, overallStats, dailySeries, IDailyPoint, loadSettings, saveSettings, hydrateProgress
 //
 // 答题记录、错题本、每日统计：服务端 SQLite 为准，浏览器保留一份镜像。
 // 同步函数仍从镜像即时读取（页面无需改动），写操作先更新镜像再后台打 API；
@@ -6,6 +6,7 @@
 // 音量/循环是设备偏好，仍只存本机。
 
 import { apiGet, apiPost, apiDelete, apiPut } from '@/lib/api';
+import { queueWrite } from '@/lib/sync-queue';
 
 const NS = 'quiz-hub';
 const MIRROR_KEY = `${NS}:progress-mirror`;
@@ -109,8 +110,11 @@ export function recordAttempt(questionId: string, selected: number, correct: boo
   if (correct) delete mirror.wrong[questionId];
   else mirror.wrong[questionId] = { selected, at };
   persist();
-  // 后台同步
-  void apiPost('/progress/attempt', { questionId, selected, correct }).catch(() => undefined);
+  // 后台同步；失败进入重试队列，避免静默丢记录
+  const body = { questionId, selected, correct };
+  void apiPost('/progress/attempt', body).catch(() => {
+    queueWrite({ method: 'POST', path: '/progress/attempt', body, label: '答题记录' });
+  });
 }
 
 export function readAnswers(): AttemptMap {
@@ -126,13 +130,18 @@ export function wrongList(): Array<{ id: string; selected: number; at: number }>
 export function removeWrong(questionId: string) {
   delete mirror.wrong[questionId];
   persist();
-  void apiDelete(`/progress/wrong/${encodeURIComponent(questionId)}`).catch(() => undefined);
+  const path = `/progress/wrong/${encodeURIComponent(questionId)}`;
+  void apiDelete(path).catch(() => {
+    queueWrite({ method: 'DELETE', path, label: '移出错题' });
+  });
 }
 
 export function clearWrong() {
   mirror.wrong = {};
   persist();
-  void apiDelete('/progress/wrong').catch(() => undefined);
+  void apiDelete('/progress/wrong').catch(() => {
+    queueWrite({ method: 'DELETE', path: '/progress/wrong', label: '清空错题本' });
+  });
 }
 
 export function todayStats(): IDaily {
@@ -147,6 +156,26 @@ export function overallStats(): IDaily {
   };
 }
 
+export interface IDailyPoint {
+  day: string;
+  answered: number;
+  correct: number;
+}
+
+/** 最近 N 天的每日答题数据（缺勤补 0），按时间正序，用于趋势图。 */
+export function dailySeries(days = 7): IDailyPoint[] {
+  const out: IDailyPoint[] = [];
+  const today = new Date();
+  for (let i = days - 1; i >= 0; i--) {
+    const d = new Date(today);
+    d.setDate(today.getDate() - i);
+    const key = dayKey(d.getTime());
+    const value = mirror.daily[key] ?? { answered: 0, correct: 0 };
+    out.push({ day: key, answered: value.answered, correct: value.correct });
+  }
+  return out;
+}
+
 /** 音量、循环这类是设备偏好，不跟账号走 */
 export function loadSettings(): ISettings {
   return mirror.settings;
@@ -155,5 +184,7 @@ export function loadSettings(): ISettings {
 export function saveSettings(patch: Partial<ISettings>) {
   mirror.settings = { ...mirror.settings, ...patch };
   persist();
-  void apiPut('/progress/settings', patch).catch(() => undefined);
+  void apiPut('/progress/settings', patch).catch(() => {
+    queueWrite({ method: 'PUT', path: '/progress/settings', body: patch, label: '播放设置' });
+  });
 }

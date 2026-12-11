@@ -12,6 +12,7 @@ import {
 import type { StageId } from '@/data/catalog';
 import type { IQuestion } from '@/data/types';
 import { recordAttempt, wrongList } from '@/lib/progress';
+import { useCatalogReady } from '@/lib/use-catalog';
 import { cn } from '@/lib/utils';
 import QuestionCard from './sections/QuestionCard';
 import SessionResult from './sections/SessionResult';
@@ -21,6 +22,7 @@ function questionsFromWrong(ids: string[]): IQuestion[] {
 }
 
 export default function PracticePage() {
+  const catalogReady = useCatalogReady();
   const [params] = useSearchParams();
   const stageParam = params.get('stage');
   const subjectParam = params.get('subject');
@@ -93,6 +95,19 @@ export default function PracticePage() {
     setIndex(0);
     setFinished(false);
   };
+
+  if (!catalogReady) {
+    return (
+      <div className="grid min-h-[60vh] place-items-center px-5">
+        <div className="flex flex-col items-center gap-3">
+          <span className="size-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+          <span className="font-mono text-[11px] tracking-widest text-muted-foreground">
+            题库加载中
+          </span>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-3xl px-5 pt-8 md:px-8 md:pt-12">

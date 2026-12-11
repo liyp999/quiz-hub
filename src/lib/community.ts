@@ -5,6 +5,7 @@
 // 首次离线时用种子数据兜底，保证页面不空。
 
 import { apiGet, apiPost, apiDelete } from '@/lib/api';
+import { queueWrite } from '@/lib/sync-queue';
 
 const NS = 'quiz-hub';
 const MIRROR_KEY = `${NS}:community-mirror`;
@@ -14,6 +15,7 @@ export interface IReply {
   author: string;
   body: string;
   at: number;
+  ownerId?: string;
 }
 
 export interface IPost {
@@ -26,6 +28,10 @@ export interface IPost {
   liked: boolean;
   replies: IReply[];
   ownerId?: string;
+  /** 管理员置顶 */
+  pinned?: boolean;
+  /** 管理员锁定评论 */
+  locked?: boolean;
 }
 
 function seed(): IPost[] {
@@ -107,18 +113,28 @@ export function addPost(author: string, title: string, body: string): IPost[] {
   };
   mirror = [post, ...mirror];
   persist();
-  void apiPost('/community/posts', { title: post.title, body: post.body }).catch(() => undefined);
+  // client_id 用本地生成的 ID，服务端据此幂等，重试不会产生重复帖
+  const payload = { title: post.title, body: post.body, client_id: post.id };
+  void apiPost('/community/posts', payload).catch(() => {
+    queueWrite({ method: 'POST', path: '/community/posts', body: payload, label: '发帖' });
+  });
   return mirror;
 }
 
 export function toggleLike(postId: string): IPost[] {
-  mirror = mirror.map((post) =>
-    post.id === postId
-      ? { ...post, liked: !post.liked, likes: post.likes + (post.liked ? -1 : 1) }
-      : post,
-  );
+  let nextLiked = false;
+  mirror = mirror.map((post) => {
+    if (post.id !== postId) return post;
+    nextLiked = !post.liked;
+    return { ...post, liked: nextLiked, likes: post.likes + (post.liked ? -1 : 1) };
+  });
   persist();
-  void apiPost(`/community/posts/${encodeURIComponent(postId)}/like`).catch(() => undefined);
+  // 传目标状态而非 toggle，重试重放不会翻转两次
+  const path = `/community/posts/${encodeURIComponent(postId)}/like`;
+  const body = { liked: nextLiked };
+  void apiPost(path, body).catch(() => {
+    queueWrite({ method: 'POST', path, body, label: '点赞' });
+  });
   return mirror;
 }
 
@@ -128,13 +144,20 @@ export function addReply(postId: string, author: string, body: string): IPost[] 
     post.id === postId ? { ...post, replies: [...post.replies, reply] } : post,
   );
   persist();
-  void apiPost(`/community/posts/${encodeURIComponent(postId)}/replies`, { body: body.trim() }).catch(() => undefined);
+  const path = `/community/posts/${encodeURIComponent(postId)}/replies`;
+  const payload = { body: body.trim(), client_id: reply.id };
+  void apiPost(path, payload).catch(() => {
+    queueWrite({ method: 'POST', path, body: payload, label: '回复' });
+  });
   return mirror;
 }
 
 export function removePost(postId: string): IPost[] {
   mirror = mirror.filter((post) => post.id !== postId);
   persist();
-  void apiDelete(`/community/posts/${encodeURIComponent(postId)}`).catch(() => undefined);
+  const path = `/community/posts/${encodeURIComponent(postId)}`;
+  void apiDelete(path).catch(() => {
+    queueWrite({ method: 'DELETE', path, label: '删除帖子' });
+  });
   return mirror;
 }

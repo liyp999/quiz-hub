@@ -38,7 +38,7 @@ export default function CaptchaStep({ user, onDone }: { user: IUser; onDone: () 
       </Button>
 
       <p className="text-[11px] leading-relaxed text-muted-foreground">
-        验证码由服务端出图并校验，明文不下发到浏览器。
+        看不清可以换一张，字母不区分大小写。
       </p>
     </form>
   );
