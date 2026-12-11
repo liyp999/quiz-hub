@@ -820,7 +820,10 @@ async def admin_upload_audio(request: Request, admin: Admin, file: UploadFile = 
         return {"ok": False, "message": "文件为空"}
     if len(raw) > 40 * 1024 * 1024:
         return {"ok": False, "message": "音频不能超过 40MB"}
-    src = content_mod.save_audio(file.filename or "track.mp3", raw)
+    try:
+        src = content_mod.save_audio(file.filename or "track.mp3", raw)
+    except ValueError as exc:
+        return {"ok": False, "message": str(exc)}
     with write_db() as conn:
         audit(conn, admin, request, "music.upload", "music", src)
     return {"ok": True, "src": src}

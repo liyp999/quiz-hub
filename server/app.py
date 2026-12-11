@@ -1040,7 +1040,8 @@ def public_audio(name: str):
     path = content_mod.audio_path("audio/" + name)
     if not path or not os.path.exists(path):
         raise HTTPException(status_code=404, detail="音频不存在")
-    return FileResponse(path, media_type="audio/mpeg")
+    ext = os.path.splitext(name)[1].lower()
+    return FileResponse(path, media_type=content_mod.AUDIO_MIME.get(ext, "audio/mpeg"))
 
 
 @app.get("/api/question-assets/{name}")

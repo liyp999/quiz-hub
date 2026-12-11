@@ -38,6 +38,14 @@ function miaodaOutputPlugin(): Plugin {
   return {
     name: 'miaoda-output',
     apply: 'build',
+    // emptyOutDir:false 会让 vite 复用 dist/client，历史 chunk 会一直留着；
+    // closeBundle 是整目录复制，旧文件就会一次次堆进 CDN 产物（越部署越大）。
+    // 每次构建开头先清掉中间产物，保证复制出去的只有本次生成的文件。
+    buildStart() {
+      const dist = path.resolve(import.meta.dirname, 'dist');
+      clearDir(path.join(dist, 'client'));
+      fs.mkdirSync(path.join(dist, 'client', 'assets'), { recursive: true });
+    },
     // closeBundle 在 vite 全部写盘后执行，此时可安全整理并清理中间产物
     closeBundle() {
       const dist = path.resolve(import.meta.dirname, 'dist');

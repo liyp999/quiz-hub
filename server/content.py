@@ -68,11 +68,23 @@ BUILTIN_TRACKS: list[dict[str, Any]] = [
 ]
 
 ALLOWED_AUDIO_EXT = {".mp3", ".m4a", ".wav", ".ogg", ".webm"}
+AUDIO_MIME = {
+    ".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".wav": "audio/wav",
+    ".ogg": "audio/ogg", ".webm": "audio/webm",
+}
 QUESTION_ASSET_DIR = os.path.join(DATA_DIR, "question-assets")
 ALLOWED_IMAGE_EXT = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp"}
 IMAGE_MIME = {
     ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
     ".webp": "image/webp", ".gif": "image/gif", ".bmp": "image/bmp",
+}
+# 扩展名 -> 期望的内容类型（用于魔数校验，防止改后缀上传任意文件）
+AUDIO_KIND = {
+    ".mp3": "mp3", ".m4a": "m4a", ".wav": "wav", ".ogg": "ogg", ".webm": "webm",
+}
+IMAGE_KIND = {
+    ".png": "png", ".jpg": "jpeg", ".jpeg": "jpeg",
+    ".webp": "webp", ".gif": "gif", ".bmp": "bmp",
 }
 VALID_STAGES = {"preschool", "primary", "junior", "senior", "college", "career"}
 VALID_LEVELS = {"基础", "进阶", "挑战"}
@@ -80,6 +92,37 @@ VALID_LEVELS = {"基础", "进阶", "挑战"}
 
 def _now() -> int:
     return int(time.time() * 1000)
+
+
+def sniff_media(data: bytes) -> str:
+    """按文件头识别真实类型，返回类型标签；识别不了返回空串。
+
+    上传只按扩展名判断是不够的：改个后缀就能把任意内容写进站点目录。
+    这里做最小成本的内容嗅探，配合 AUDIO_KIND / IMAGE_KIND 校验一致性。
+    """
+    if len(data) >= 3 and (
+        data[:3] == b"ID3" or (data[0] == 0xFF and (data[1] & 0xE0) == 0xE0)
+    ):
+        return "mp3"
+    if data[:4] == b"RIFF" and data[8:12] == b"WAVE":
+        return "wav"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "webp"
+    if data[:4] == b"OggS":
+        return "ogg"
+    if data[:4] == b"\x1a\x45\xdf\xa3":  # EBML（WebM/Matroska）
+        return "webm"
+    if len(data) >= 12 and data[4:8] == b"ftyp":
+        return "m4a"
+    if data[:8] == b"\x89PNG\r\n\x1a\n":
+        return "png"
+    if data[:3] == b"\xff\xd8\xff":
+        return "jpeg"
+    if data[:6] in (b"GIF87a", b"GIF89a"):
+        return "gif"
+    if data[:2] == b"BM":
+        return "bmp"
+    return ""
 
 
 def ensure_audio_dir() -> None:
@@ -163,7 +206,9 @@ def save_audio(filename: str, data: bytes) -> str:
     ensure_audio_dir()
     ext = os.path.splitext(filename)[1].lower()
     if ext not in ALLOWED_AUDIO_EXT:
-        ext = ".mp3"
+        raise ValueError("仅支持 mp3/m4a/wav/ogg/webm 音频")
+    if sniff_media(data) != AUDIO_KIND[ext]:
+        raise ValueError("音频内容与文件后缀不符，或不是有效的音频文件")
     safe = re.sub(r"[^A-Za-z0-9_-]", "", os.path.splitext(filename)[0])[:40] or "track"
     name = f"{safe}-{int(time.time()*1000) % 10000000}{ext}"
     path = os.path.join(AUDIO_DIR, name)
@@ -199,6 +244,8 @@ def save_question_asset(filename: str, data: bytes) -> tuple[bool, str]:
         return False, "仅支持 png/jpg/jpeg/webp/gif/bmp 图片"
     if len(data) > 8 * 1024 * 1024:
         return False, "图片不能超过 8MB"
+    if sniff_media(data) != IMAGE_KIND[ext]:
+        return False, "图片内容与文件后缀不符，或不是有效的图片"
     safe = re.sub(r"[^A-Za-z0-9_-]", "", os.path.splitext(filename)[0])[:32] or "img"
     name = f"{safe}-{int(time.time()*1000) % 10000000}{ext}"
     with open(os.path.join(QUESTION_ASSET_DIR, name), "wb") as f:

@@ -47,6 +47,8 @@ export default function QuestionCard({
           <img
             src={question.image}
             alt="题目配图"
+            loading="lazy"
+            decoding="async"
             className="mt-3 max-h-64 max-w-full rounded-lg border border-border object-contain"
             onError={(e) => { e.currentTarget.style.display = 'none'; }}
           />
@@ -63,6 +65,7 @@ export default function QuestionCard({
                 key={option}
                 type="button"
                 disabled={revealed}
+                aria-pressed={isChosen}
                 onClick={() => onPick(i)}
                 className={cn(
                   'flex items-start gap-3 rounded-lg border px-3.5 py-3 text-left text-sm transition-colors',
@@ -123,7 +126,9 @@ export default function QuestionCard({
 
         <div className="mt-6 flex items-center justify-between gap-3">
           <p className="text-[11px] text-muted-foreground">
-            {revealed ? '看完解析再下一题' : '选好后点确认，立即看答案解析'}
+            {revealed
+              ? '看完解析再下一题 · Enter 继续'
+              : '数字键或 A-D 选项 · Enter 确认'}
           </p>
           {revealed ? (
             <button

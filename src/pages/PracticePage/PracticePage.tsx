@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, AudioLines } from 'lucide-react';
 import {
@@ -95,6 +95,48 @@ export default function PracticePage() {
     setIndex(0);
     setFinished(false);
   };
+
+  // 键盘答题：数字 1-9 或字母 A-F 选选项，Enter 确认/下一题。
+  // 输入框、可编辑区域以及已聚焦的按钮不接管，避免干扰浏览器默认行为。
+  useEffect(() => {
+    if (finished || !current) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.isContentEditable ||
+          /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) ||
+          target.closest('button, a, [role="button"]'))
+      ) {
+        return;
+      }
+
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        if (revealed) {
+          setPick(null);
+          if (index + 1 >= questions.length) setFinished(true);
+          else setIndex(index + 1);
+        } else if (pick !== null) {
+          setAnswers((prev) => ({ ...prev, [current.id]: pick }));
+          recordAttempt(current.id, pick, pick === current.answer);
+        }
+        return;
+      }
+      if (revealed) return;
+
+      const digit = /^[1-9]$/.test(e.key) ? Number(e.key) - 1 : null;
+      const letter = /^[a-fA-F]$/.test(e.key) ? e.key.toUpperCase().charCodeAt(0) - 65 : null;
+      const opt = digit ?? letter;
+      if (opt !== null && opt < current.options.length) {
+        e.preventDefault();
+        setPick(opt);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [current, revealed, finished, pick, index, questions.length]);
 
   if (!catalogReady) {
     return (
