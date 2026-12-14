@@ -9,6 +9,7 @@ import {
   forceLogout,
   getUser,
   listUsers,
+  purgeUser,
   renameUser,
   resetUserPassword,
   setUserRole,
@@ -31,6 +32,7 @@ export default function UsersSection() {
   const [pendingReset, setPendingReset] = useState<AdminUserRow | null>(null);
   const [pendingBan, setPendingBan] = useState<AdminUserRow | null>(null);
   const [pendingDelete, setPendingDelete] = useState<AdminUserRow | null>(null);
+  const [pendingPurge, setPendingPurge] = useState<AdminUserRow | null>(null);
   const [busy, setBusy] = useState(false);
   const [renameValue, setRenameValue] = useState('');
 
@@ -276,11 +278,20 @@ export default function UsersSection() {
                         )}
                         <Button
                           size="sm"
-                          variant="destructive"
+                          variant="outline"
                           className="h-7 text-[11px]"
                           onClick={() => setPendingDelete(row)}
                         >
-                          注销账号
+                          注销账号（保留内容）
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="destructive"
+                          className="h-7 text-[11px]"
+                          onClick={() => setPendingPurge(row)}
+                          title="不可逆：连同该用户全部数据和发帖一起删除"
+                        >
+                          彻底删除
                         </Button>
                       </div>
                       {detail.recentPosts?.length ? (
@@ -385,6 +396,36 @@ export default function UsersSection() {
           if (result?.ok) {
             notify('账号已注销');
             setPendingDelete(null);
+            load();
+          } else if (result && !result.ok) {
+            notify(result.message, 'error');
+          }
+        }}
+      />
+
+      <ConfirmDialog
+        open={!!pendingPurge}
+        title="彻底删除这个账号？"
+        description={
+          pendingPurge
+            ? `⚠️ 不可逆！${pendingPurge.nickname}（${pendingPurge.phone}）的账号、答题记录、错题、设置、发帖与回复、通知等将全部从数据库永久删除，无法恢复。请原样输入昵称「${pendingPurge.nickname}」确认。`
+            : ''
+        }
+        confirmText="永久删除"
+        danger
+        requireText={pendingPurge ? pendingPurge.nickname : ''}
+        busy={busy}
+        onCancel={() => setPendingPurge(null)}
+        onConfirm={async () => {
+          if (!pendingPurge) return;
+          setBusy(true);
+          const result = await run(() => purgeUser(pendingPurge.id));
+          setBusy(false);
+          if (result?.ok) {
+            notify('账号及全部数据已彻底删除');
+            setPendingPurge(null);
+            setExpanded(null);
+            setDetail(null);
             load();
           } else if (result && !result.ok) {
             notify(result.message, 'error');

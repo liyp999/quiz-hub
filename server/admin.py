@@ -425,6 +425,59 @@ def delete_user(user_id: str, admin: Sudo, request: Request):
     return {"ok": True, "message": "账号已注销，内容保留"}
 
 
+@router.delete("/users/{user_id}/purge")
+def purge_user(user_id: str, admin: Sudo, request: Request):
+    """彻底删除账号及其全部个人数据（不可逆）。
+
+    与上面的「注销」不同：注销只标记状态、保留内容；这里会把该用户
+    从库里连同答题、错题、设置、会话、OAuth 映射、发帖/回复、通知、
+    举报/纠错等一并移除，并把其 ID 从别人的点赞列表里剔除。
+    审计记录（admin_audit）按"只增不删"原则保留。
+    """
+    if user_id == admin["id"]:
+        return {"ok": False, "message": "不能删除自己的账号"}
+    with write_db() as conn:
+        target = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+        if not target:
+            raise HTTPException(status_code=404, detail="用户不存在")
+        if target["role"] == "super_admin":
+            return {"ok": False, "message": "请先取消其超管身份"}
+
+        # 该用户发的帖子 → 连同帖下所有回复一起删（否则留孤儿回复）
+        post_ids = [r[0] for r in conn.execute("SELECT id FROM posts WHERE owner_id = ?", (user_id,))]
+        for pid in post_ids:
+            conn.execute("DELETE FROM replies WHERE post_id = ?", (pid,))
+        conn.execute("DELETE FROM posts WHERE owner_id = ?", (user_id,))
+        # 该用户在别人帖子下的回复
+        conn.execute("DELETE FROM replies WHERE owner_id = ? OR recipient_id = ?", (user_id, user_id))
+        # 通知：发给他的、他触发的、以及指向已删除帖子的
+        conn.execute("DELETE FROM notifications WHERE recipient_id = ? OR actor_id = ?", (user_id, user_id))
+        for pid in post_ids:
+            conn.execute("DELETE FROM notifications WHERE post_id = ?", (pid,))
+        # 从其他帖子的点赞列表里剔除该用户
+        for row in conn.execute("SELECT id, liked_by FROM posts WHERE liked_by LIKE ?", (f"%{user_id}%",)).fetchall():
+            kept = [x for x in (row["liked_by"] or "").split(",") if x and x != user_id]
+            conn.execute("UPDATE posts SET liked_by = ? WHERE id = ?", (",".join(kept), row["id"]))
+        # 个人学习数据与身份数据（显式列出表与关联列，captchas 不关联用户故不在此列）
+        personal = (
+            ("sessions", "user_id"),
+            ("attempts", "user_id"),
+            ("daily", "user_id"),
+            ("wrong", "user_id"),
+            ("settings", "user_id"),
+            ("oauth_identities", "user_id"),
+            ("oauth_states", "user_id"),
+            ("reports", "reporter_id"),
+            ("question_flags", "reporter_id"),
+        )
+        for table, col in personal:
+            conn.execute(f"DELETE FROM {table} WHERE {col} = ?", (user_id,))
+        conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
+        audit(conn, admin, request, "user.purge", "user", user_id,
+              {"nickname": target["nickname"], "posts_removed": len(post_ids)})
+    return {"ok": True, "message": "账号及全部数据已彻底删除，不可恢复"}
+
+
 # ───────────────────────────── 内容管理 ─────────────────────────────
 
 @router.get("/posts")

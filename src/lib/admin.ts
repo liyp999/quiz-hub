@@ -171,6 +171,7 @@ export const resetUserPassword = (id: string) => guard(apiPost<any>(`/admin/user
 export const renameUser = (id: string, nickname: string) => guard(apiPatch<any>(`/admin/users/${id}`, { nickname }));
 export const setUserRole = (id: string, role: string) => guard(apiPost<any>(`/admin/users/${id}/role`, { role }));
 export const deleteUser = (id: string) => guard(apiDelete<any>(`/admin/users/${id}`));
+export const purgeUser = (id: string) => guard(apiDelete<any>(`/admin/users/${id}/purge`));
 
 // ── 内容 ──
 export const listPosts = (params: { q?: string; filter?: string; page?: number }) => {
