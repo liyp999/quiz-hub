@@ -28,6 +28,7 @@ export default function UsersSection() {
   const [expanded, setExpanded] = useState<string | null>(null);
   const [detail, setDetail] = useState<any>(null);
   const [tempPassword, setTempPassword] = useState<{ nickname: string; password: string } | null>(null);
+  const [pendingReset, setPendingReset] = useState<AdminUserRow | null>(null);
   const [pendingBan, setPendingBan] = useState<AdminUserRow | null>(null);
   const [pendingDelete, setPendingDelete] = useState<AdminUserRow | null>(null);
   const [busy, setBusy] = useState(false);
@@ -214,10 +215,11 @@ export default function UsersSection() {
                     size="sm"
                     variant="ghost"
                     className="h-7 px-2 text-[11px]"
-                    title="重置密码（需要二次验证）"
-                    onClick={() => doReset(row)}
+                    title="重置密码：当前密码立即失效，会生成新的临时密码（需要二次验证）"
+                    onClick={() => setPendingReset(row)}
                   >
-                    <KeyRound className="size-3" />
+                    <KeyRound className="mr-1 size-3" />
+                    重置密码
                   </Button>
                   <Button
                     size="sm"
@@ -322,6 +324,28 @@ export default function UsersSection() {
           </Button>
         </div>
       </div>
+
+      <ConfirmDialog
+        open={!!pendingReset}
+        title="重置这个账号的密码？"
+        description={
+          pendingReset
+            ? `${pendingReset.nickname}（${pendingReset.phone}）当前密码会立即失效，并生成一个新临时密码（只显示这一次）。该账号会被踢下线，请确认后线下告知本人。`
+            : ''
+        }
+        confirmText="确认重置密码"
+        danger
+        requireText={pendingReset ? pendingReset.nickname : ''}
+        busy={busy}
+        onCancel={() => setPendingReset(null)}
+        onConfirm={async () => {
+          if (!pendingReset) return;
+          setBusy(true);
+          await doReset(pendingReset);
+          setBusy(false);
+          setPendingReset(null);
+        }}
+      />
 
       <ConfirmDialog
         open={!!pendingBan}
