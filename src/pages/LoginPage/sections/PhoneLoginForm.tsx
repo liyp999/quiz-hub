@@ -54,7 +54,7 @@ export default function PhoneLoginForm({ onChallenge }: { onChallenge: (user: IU
       {error ? <p className="text-xs text-destructive">{error}</p> : null}
 
       <Button type="submit" className="w-full">
-        下一步：图片验证码
+        登录
       </Button>
     </form>
   );
