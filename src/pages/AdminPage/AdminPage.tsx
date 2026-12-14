@@ -45,7 +45,10 @@ export default function AdminPage() {
   const [sudoBusy, setSudoBusy] = useState(false);
   const [sudoError, setSudoError] = useState('');
   const [toast, setToast] = useState<{ message: string; kind: 'ok' | 'error' } | null>(null);
-  const pending = useRef<null | (() => Promise<unknown>)>(null);
+  const pending = useRef<null | {
+    task: () => Promise<unknown>;
+    resolve: (value: unknown) => void;
+  }>(null);
   const toastTimer = useRef<number | null>(null);
 
   useEffect(() => {
@@ -63,18 +66,26 @@ export default function AdminPage() {
     toastTimer.current = window.setTimeout(() => setToast(null), 3400);
   }, []);
 
-  const run = async <T,>(task: () => Promise<T>): Promise<T | undefined> => {
-    try {
-      return await task();
-    } catch (error) {
-      if (error instanceof SudoRequiredError) {
-        pending.current = task as () => Promise<unknown>;
-        setSudoOpen(true);
-        return undefined;
-      }
-      notify(error instanceof Error ? error.message : '操作失败', 'error');
-      return undefined;
-    }
+  const run = <T,>(task: () => Promise<T>): Promise<T | undefined> => {
+    return new Promise<T | undefined>((resolve) => {
+      const execute = async () => {
+        try {
+          const value = await task();
+          resolve(value);
+        } catch (error) {
+          if (error instanceof SudoRequiredError) {
+            // 挂起当前调用，等二次验证通过后用真实结果 resolve，
+            // 否则重置密码这类「结果只在响应里」的操作会丢失临时密码。
+            pending.current = { task, resolve: resolve as (v: unknown) => void };
+            setSudoOpen(true);
+            return;
+          }
+          notify(error instanceof Error ? error.message : '操作失败', 'error');
+          resolve(undefined);
+        }
+      };
+      void execute();
+    });
   };
 
   const submitSudo = async (event: React.FormEvent) => {
@@ -94,14 +105,15 @@ export default function AdminPage() {
       setSudoUntil(result.sudoUntil || 0);
       setSudoOpen(false);
       setPassword('');
-      const task = pending.current;
+      const pendingTask = pending.current;
       pending.current = null;
-      if (task) {
+      if (pendingTask) {
         try {
-          const value = await task();
-          void value;
+          const value = await pendingTask.task();
+          pendingTask.resolve(value);
         } catch (error) {
           notify(error instanceof Error ? error.message : '操作失败', 'error');
+          pendingTask.resolve(undefined);
         }
       }
     } catch (error) {
@@ -222,7 +234,16 @@ export default function AdminPage() {
             />
             {sudoError ? <p className="mt-2 text-[11px] text-destructive">{sudoError}</p> : null}
             <div className="mt-4 flex gap-2">
-              <Button type="button" variant="outline" className="flex-1" onClick={() => setSudoOpen(false)}>
+              <Button
+                type="button"
+                variant="outline"
+                className="flex-1"
+                onClick={() => {
+                  pending.current?.resolve(undefined);
+                  pending.current = null;
+                  setSudoOpen(false);
+                }}
+              >
                 取消
               </Button>
               <Button type="submit" className="flex-1" disabled={sudoBusy || !password}>
