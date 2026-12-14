@@ -23,9 +23,9 @@ export default function CaptchaStep({ user, onDone }: { user: IUser; onDone: () 
   return (
     <form onSubmit={submit} className="space-y-4">
       <div className="rounded-md border border-border bg-secondary px-4 py-3">
-        <p className="text-sm text-foreground">账号密码已通过</p>
+        <p className="text-sm text-foreground">最后一步，看图验证</p>
         <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-          最后一步是看图：把右侧那张图里的 4 个字符输进去。图 90 秒一换，过期自动刷新，机器读不出这串字符。
+          把右侧图片里的 4 个字符输进去即可。
         </p>
       </div>
 
@@ -37,9 +37,7 @@ export default function CaptchaStep({ user, onDone }: { user: IUser; onDone: () 
         进入自习室
       </Button>
 
-      <p className="text-[11px] leading-relaxed text-muted-foreground">
-        看不清可以换一张，字母不区分大小写。
-      </p>
+      <p className="text-[11px] leading-relaxed text-muted-foreground">看不清可以点图片换一张。</p>
     </form>
   );
 }

@@ -81,8 +81,8 @@ export default function LoginPage() {
       }
       subtitle={
         challenge
-          ? '验证码是张图，字符会扭、会压线，90 秒后自动换新的。看不清就点图换一张。'
-          : '目前仅开放账号登录，微信、QQ 登录暂未开放。账号可用手机号或用户名，进门前都要过一道图片验证码。登录之后，错题本和听力进度才跟着你走。'
+          ? '输入右侧图片中的字符即可进入，看不清可以点图片换一张。'
+          : '回来继续今天的练习，每一步进度都替你记着。'
       }
       footer={
         challenge ? (
@@ -132,7 +132,6 @@ export default function LoginPage() {
                   type="button"
                   disabled={locked}
                   onClick={() => setMethod(item.key)}
-                  title={locked ? '该登录方式暂未开放' : undefined}
                   className={cn(
                     'flex-1 rounded-sm px-3 py-1.5 text-xs transition-colors',
                     locked
@@ -142,7 +141,7 @@ export default function LoginPage() {
                         : 'text-muted-foreground hover:text-foreground',
                   )}
                 >
-                  {item.label}登录{locked ? '（未开放）' : ''}
+                  {item.label}登录
                 </button>
               );
             })}

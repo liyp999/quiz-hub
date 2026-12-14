@@ -68,9 +68,7 @@ export default function QuestionsSection() {
     <div className="space-y-6">
       <div>
         <h1 className="font-serif text-lg">题目</h1>
-        <p className="mt-0.5 text-[11px] text-muted-foreground">
-          题库是构建期生成的静态文件，运行时不能直接改。这里做两件事：标记反馈、用覆盖表下架或修正某道题。
-        </p>
+        <p className="mt-0.5 text-[11px] text-muted-foreground">处理题目反馈，可下架或修正某道题。</p>
       </div>
 
       <div className="flex gap-1">
@@ -135,7 +133,7 @@ export default function QuestionsSection() {
       <section>
         <h2 className="text-[13px] font-medium">已下架 / 已覆盖的题目（{overrides.length}）</h2>
         {overrides.length === 0 ? (
-          <p className="mt-1.5 text-[12px] text-muted-foreground">目前没有覆盖规则，全部按题库原文出题。</p>
+          <p className="mt-1.5 text-[12px] text-muted-foreground">暂无下架或修改的题目。</p>
         ) : (
           <div className="mt-2 space-y-1.5">
             {overrides.map((row) => (

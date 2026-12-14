@@ -20,7 +20,7 @@ export default function NowPlaying() {
   if (!current) {
     return (
       <section className="mt-8 rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
-        播放列表是空的，先从下面导入一首本地音频。
+        还没有正在播放的曲目，从下方挑一首开始听吧。
       </section>
     );
   }

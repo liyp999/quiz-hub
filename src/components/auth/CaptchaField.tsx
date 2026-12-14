@@ -70,9 +70,7 @@ export default function CaptchaField({ onChange, inputId = 'captcha-input' }: IC
           </span>
         </button>
       </div>
-      <p className="font-mono text-[11px] text-muted-foreground">
-        {left}s 内有效 · 点图片换一张 · 不区分大小写
-      </p>
+      <p className="font-mono text-[11px] text-muted-foreground">{left}s 内有效 · 点图片换一张</p>
     </div>
   );
 }

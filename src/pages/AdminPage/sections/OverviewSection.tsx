@@ -44,7 +44,7 @@ export default function OverviewSection() {
     <div className="space-y-6">
       <div>
         <h1 className="font-serif text-lg">总览</h1>
-        <p className="mt-1 text-[12px] text-muted-foreground">站点当前状态，数字每次进入页面重新拉取。</p>
+        <p className="mt-1 text-[12px] text-muted-foreground">站点当前状态一览。</p>
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">

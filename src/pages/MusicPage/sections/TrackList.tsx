@@ -12,9 +12,7 @@ export default function TrackList() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-xl text-foreground">播放列表</h2>
-          <p className="mt-1 text-xs text-muted-foreground">
-            内置 {tracks.length} 首氛围曲与原创轻音乐，站内自带，打开就能听。
-          </p>
+          <p className="mt-1 text-xs text-muted-foreground">氛围曲与原创轻音乐，点一下就能听。</p>
         </div>
       </div>
 

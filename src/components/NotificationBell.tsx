@@ -122,7 +122,7 @@ export default function NotificationBell() {
             <div>
               <p className="text-sm font-medium text-foreground">站内提醒</p>
               <p className="font-mono text-[10px] tracking-wider text-muted-foreground">
-                {unread > 0 ? `${unread} 条未读 · 每 15 秒刷新` : '暂无未读 · 每 15 秒刷新'}
+                {unread > 0 ? `${unread} 条未读` : '暂无未读'}
               </p>
             </div>
             <button

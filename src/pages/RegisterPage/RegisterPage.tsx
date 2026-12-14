@@ -45,7 +45,7 @@ export default function RegisterPage() {
           占一张<span className="marker">自习桌</span>
         </>
       }
-      subtitle="账号可用 11 位手机号，或字母开头的用户名（3-32 位），加密码即可注册。昵称可不填——留空就按账号尾号起一个。密码按国家标准设置复杂度，规则随输入实时打勾。"
+      subtitle="用手机号或用户名注册，填写密码即可开始。昵称可以留空。"
       footer={
         <p>
           已经有账号了？

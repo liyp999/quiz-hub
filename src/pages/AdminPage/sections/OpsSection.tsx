@@ -83,9 +83,7 @@ export default function OpsSection() {
     <div className="space-y-6">
       <div>
         <h1 className="font-serif text-lg">运维</h1>
-        <p className="mt-0.5 text-[11px] text-muted-foreground">
-          备份与恢复都在线完成；恢复只写入新文件，不会覆盖正在使用的数据。
-        </p>
+        <p className="mt-0.5 text-[11px] text-muted-foreground">备份与恢复都在线完成。</p>
       </div>
 
       {system ? (

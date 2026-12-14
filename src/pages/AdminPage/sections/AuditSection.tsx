@@ -75,9 +75,7 @@ export default function AuditSection() {
       <div className="flex flex-wrap items-center gap-2">
         <div>
           <h1 className="font-serif text-lg">审计日志</h1>
-          <p className="mt-0.5 text-[11px] text-muted-foreground">
-            共 {total} 条，只增不删。业务写入与审计在同一事务里，不会出现「改了但没记录」。
-          </p>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">共 {total} 条操作记录。</p>
         </div>
         <div className="relative ml-auto">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />

@@ -43,10 +43,7 @@ export default function ThirdPartyLogin({
 
   const authorize = async (mode: OAuthMode, enabled: boolean) => {
     setError('');
-    if (!enabled) {
-      setError('该登录方式暂未开放，请改用账号登录');
-      return;
-    }
+    if (!enabled) return;
     // 已开放且凭证齐备：整页跳到第三方授权页，成功时不返回
     const result = await auth.startOAuth(mode);
     if (!result.ok) setError(result.message ?? '授权跳转失败');
@@ -62,9 +59,7 @@ export default function ThirdPartyLogin({
         </div>
         <div>
           <p className="text-sm text-foreground">{meta.title}</p>
-          <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-            {opened ? meta.note : '该登录方式暂未开放，目前请使用账号登录。'}
-          </p>
+          <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">{meta.note}</p>
         </div>
       </div>
 
@@ -82,22 +77,13 @@ export default function ThirdPartyLogin({
                 onClick={() => authorize(entry.mode, enabled)}
               >
                 {entry.label}
-                {enabled ? '' : '（暂未开放）'}
               </Button>
-              <p className="text-[11px] leading-relaxed text-muted-foreground">
-                {enabled ? entry.hint : '正式开放需配置平台凭证并开启第三方登录总开关。'}
-              </p>
+              <p className="text-[11px] leading-relaxed text-muted-foreground">{entry.hint}</p>
             </div>
           );
         })}
       </div>
 
-      {!status ? <p className="text-[11px] text-muted-foreground">正在检测授权方式…</p> : null}
-      {status && !opened ? (
-        <p className="rounded-md border border-border bg-secondary px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
-          微信、QQ 登录目前处于未开放状态，开放时间请留意站内公告。
-        </p>
-      ) : null}
     </div>
   );
 }

@@ -154,9 +154,7 @@ export default function CustomQuestionsSection() {
     <div className="space-y-6">
       <div>
         <h1 className="font-serif text-lg">题库补充</h1>
-        <p className="mt-0.5 text-[11px] text-muted-foreground">
-          可单题填写，也可上传文件批量导入；叠加到内置题库之上，学生刷新页面即可抽到。内置题库保持不动。
-        </p>
+        <p className="mt-0.5 text-[11px] text-muted-foreground">可单题填写，也可上传文件批量导入。</p>
       </div>
 
       {/* ── 上传文件批量导入 ── */}

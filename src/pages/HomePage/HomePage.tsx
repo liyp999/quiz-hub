@@ -281,7 +281,7 @@ export default function HomePage() {
       </section>
 
       <p className="mt-12 border-t border-border/50 pt-4 text-[11px] leading-relaxed text-muted-foreground">
-        答题记录与错题本跟着账号走，换设备登录也能接着练；播放音量等偏好按本机设置。
+        答题记录与错题本跟着账号走，换设备登录也能接着练。
       </p>
     </div>
   );

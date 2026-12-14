@@ -38,7 +38,7 @@ export default function AccountPage() {
         这张<span className="marker">自习桌</span>归你
       </h1>
       <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted-foreground">
-        账号、密码和登录方式都在这一页管。换设备要重新登录，记录不会跟着走；登录态每次 8 小时后自动失效。
+        账号、密码和登录方式都在这一页管理。
       </p>
 
       <div className="mt-8 rounded-xl border border-border bg-card p-5 md:p-6">
@@ -68,7 +68,7 @@ export default function AccountPage() {
             <p className="text-[11px] text-muted-foreground">登录校验</p>
             <p className="mt-0.5 flex items-center gap-1.5 text-sm font-medium text-foreground">
               <ShieldCheck className="size-3.5 text-primary" />
-              图片验证码 · 90 秒一换
+              已开启登录保护
             </p>
           </div>
         </div>

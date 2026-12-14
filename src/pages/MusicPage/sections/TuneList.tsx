@@ -10,7 +10,6 @@ export default function TuneList() {
 
   // 华语轻音乐 = 播放列表里属于这两个分组的曲目（来自服务端，管理员可增改）
   const tunes = tracks.filter((t) => ARTISTS.includes(t.artist as (typeof ARTISTS)[number]));
-  const total = tunes.length;
 
   return (
     <section className="mt-12">
@@ -18,12 +17,9 @@ export default function TuneList() {
         <div>
           <h2 className="text-xl text-foreground">华语轻音乐</h2>
           <p className="mt-1 max-w-xl text-xs leading-relaxed text-muted-foreground">
-            两套原创曲单，音频站内自带，点一下就能听。挑一首当背景音，戴上耳机继续刷题。
+            挑一首当背景音，戴上耳机继续刷题。
           </p>
         </div>
-        <span className="rounded-full border border-border px-3 py-1 font-mono text-[10px] tracking-[0.14em] text-muted-foreground">
-          {total}/{total} READY
-        </span>
       </div>
 
       <div className="mt-4 grid gap-4 md:grid-cols-2">
