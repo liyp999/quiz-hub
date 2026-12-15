@@ -1,0 +1,5 @@
+@import './assets/index.css';
+
+/* Vue 视图根容器兜底：防止个别长内容横向溢出 */
+html, body, #app { min-height: 100%; }
+body { overflow-x: hidden; }
