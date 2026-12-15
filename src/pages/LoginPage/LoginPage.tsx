@@ -24,18 +24,6 @@ export default function LoginPage() {
   const [method, setMethod] = useState<Method>('phone');
   const [challenge, setChallenge] = useState<IUser | null>(null);
   const [oauthError, setOauthError] = useState('');
-  // 微信/QQ 是否开放由后端总开关决定；取不到状态一律按未开放处理
-  const [oauthOpen, setOauthOpen] = useState(false);
-
-  useEffect(() => {
-    let alive = true;
-    auth.getOAuthStatus().then((s) => {
-      if (alive) setOauthOpen(Boolean(s?.enabled));
-    });
-    return () => {
-      alive = false;
-    };
-  }, []);
 
   // OAuth 回调落地：?oauth=ticket&ticket=xxx 换用户进验证码关卡；?oauth=error 显示原因。
   useEffect(() => {
@@ -124,31 +112,25 @@ export default function LoginPage() {
           ) : null}
 
           <div className="flex gap-1 rounded-md border border-border bg-secondary p-1">
-            {METHODS.map((item) => {
-              const locked = item.key !== 'phone' && !oauthOpen;
-              return (
-                <button
-                  key={item.key}
-                  type="button"
-                  disabled={locked}
-                  onClick={() => setMethod(item.key)}
-                  className={cn(
-                    'flex-1 rounded-sm px-3 py-1.5 text-xs transition-colors',
-                    locked
-                      ? 'cursor-not-allowed text-muted-foreground/50'
-                      : method === item.key
-                        ? 'bg-card font-medium text-foreground shadow-sm'
-                        : 'text-muted-foreground hover:text-foreground',
-                  )}
-                >
-                  {item.label}登录
-                </button>
-              );
-            })}
+            {METHODS.map((item) => (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => setMethod(item.key)}
+                className={cn(
+                  'flex-1 rounded-sm px-3 py-1.5 text-xs transition-colors',
+                  method === item.key
+                    ? 'bg-card font-medium text-foreground shadow-sm'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                {item.label}登录
+              </button>
+            ))}
           </div>
 
           <div className="mt-5">
-            {method === 'phone' || !oauthOpen ? (
+            {method === 'phone' ? (
               <PhoneLoginForm onChallenge={(user) => setChallenge(user)} />
             ) : (
               <ThirdPartyLogin provider={method} onChallenge={(user) => setChallenge(user)} />

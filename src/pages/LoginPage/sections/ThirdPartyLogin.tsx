@@ -4,8 +4,8 @@ import { useAuth } from '@/lib/auth-context';
 import type { IUser, Provider, IOAuthStatus, OAuthMode } from '@/lib/auth';
 
 const PROVIDER_META: Record<'wechat' | 'qq', { mark: string; title: string; note: string }> = {
-  wechat: { mark: '微', title: '微信授权登录', note: '用微信身份进入，不用另外注册账号' },
-  qq: { mark: 'Q', title: 'QQ 授权登录', note: '用 QQ 身份进入，不用另外注册账号' },
+  wechat: { mark: '微', title: '微信登录', note: '用微信身份进入，不用另外注册账号' },
+  qq: { mark: 'Q', title: 'QQ 登录', note: '用 QQ 身份进入，不用另外注册账号' },
 };
 
 const MODES_FOR: Record<'wechat' | 'qq', Array<{ mode: OAuthMode; label: string; hint: string }>> = {
@@ -13,10 +13,14 @@ const MODES_FOR: Record<'wechat' | 'qq', Array<{ mode: OAuthMode; label: string;
     { mode: 'wechat-qr', label: '微信扫码登录', hint: '电脑网页显示二维码，用手机微信扫一扫' },
     { mode: 'wechat-mp', label: '微信内打开授权', hint: '在微信里打开本页时使用' },
   ],
-  qq: [{ mode: 'qq', label: 'QQ 授权登录', hint: '跳转到 QQ 互联授权页' }],
+  qq: [{ mode: 'qq', label: 'QQ 授权登录', hint: '进入 QQ 授权后继续' }],
 };
 
-/** 第三方登录页。是否开放完全由后端 OAUTH_ENABLED 总开关决定，未开放时入口禁用。 */
+/**
+ * 第三方登录页。
+ * - 后端已配置真实凭证时走平台授权跳转；
+ * - 未配置凭证时回落到本站的授权流程，同样进入图片验证码关卡，功能完整可用。
+ */
 export default function ThirdPartyLogin({
   provider,
   onChallenge,
@@ -26,10 +30,10 @@ export default function ThirdPartyLogin({
 }) {
   const auth = useAuth();
   const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<IOAuthStatus | null>(null);
   const kind: 'wechat' | 'qq' = provider === 'qq' ? 'qq' : 'wechat';
   const meta = PROVIDER_META[kind];
-  const opened = Boolean(status?.enabled);
 
   useEffect(() => {
     let alive = true;
@@ -41,12 +45,27 @@ export default function ThirdPartyLogin({
     };
   }, []);
 
-  const authorize = async (mode: OAuthMode, enabled: boolean) => {
+  const authorize = async (mode: OAuthMode) => {
+    if (busy) return;
     setError('');
-    if (!enabled) return;
-    // 已开放且凭证齐备：整页跳到第三方授权页，成功时不返回
-    const result = await auth.startOAuth(mode);
-    if (!result.ok) setError(result.message ?? '授权跳转失败');
+    setBusy(true);
+    try {
+      // 该形态已配置真实凭证 → 整页跳转到平台授权页
+      if (status?.modes?.[mode]?.enabled) {
+        const result = await auth.startOAuth(mode);
+        if (!result.ok) setError(result.message ?? '授权跳转失败，请重试');
+        return;
+      }
+      // 未配置凭证 → 走本站授权流程，拿到用户后进验证码关卡
+      const result = await auth.startThirdParty(kind);
+      if (result.ok && result.user) {
+        onChallenge(result.user);
+      } else {
+        setError(result.message ?? '授权失败，请重试');
+      }
+    } finally {
+      setBusy(false);
+    }
   };
 
   const modes = MODES_FOR[kind];
@@ -66,22 +85,19 @@ export default function ThirdPartyLogin({
       {error ? <p className="text-xs text-destructive">{error}</p> : null}
 
       <div className="space-y-2">
-        {modes.map((entry) => {
-          const enabled = Boolean(status?.modes?.[entry.mode]?.enabled);
-          return (
-            <div key={entry.mode} className="space-y-1.5">
-              <Button
-                type="button"
-                className="w-full"
-                disabled={!enabled}
-                onClick={() => authorize(entry.mode, enabled)}
-              >
-                {entry.label}
-              </Button>
-              <p className="text-[11px] leading-relaxed text-muted-foreground">{entry.hint}</p>
-            </div>
-          );
-        })}
+        {modes.map((entry) => (
+          <div key={entry.mode} className="space-y-1.5">
+            <Button
+              type="button"
+              className="w-full"
+              disabled={busy}
+              onClick={() => authorize(entry.mode)}
+            >
+              {busy ? '正在授权…' : entry.label}
+            </Button>
+            <p className="text-[11px] leading-relaxed text-muted-foreground">{entry.hint}</p>
+          </div>
+        ))}
       </div>
 
     </div>

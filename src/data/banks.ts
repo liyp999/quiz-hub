@@ -40,7 +40,7 @@ function customToQuestion(q: {
   const rawImage = (q.image || '').trim();
   const name = rawImage.startsWith('question-assets/') ? rawImage.slice('question-assets/'.length) : '';
   return {
-    id: q.id || `cus-${stage}-${Math.random().toString(36).slice(2)}`,
+    id: q.id || `cus-${q.stage}-${Math.random().toString(36).slice(2)}`,
     stage: q.stage as StageId,
     subject: q.subject,
     grade: q.grade,

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ChevronDown, KeyRound, LogOut, Search, ShieldCheck, UserX } from 'lucide-react';
+import { ChevronDown, KeyRound, LogOut, Search, ShieldCheck, UserMinus, UserX } from 'lucide-react';
 import ConfirmDialog from '@/components/admin/ConfirmDialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -217,6 +217,16 @@ export default function UsersSection() {
                     size="sm"
                     variant="ghost"
                     className="h-7 px-2 text-[11px]"
+                    title="注销账号：标记为已注销、账号名释放，内容保留但作者显示「已注销用户」"
+                    onClick={() => setPendingDelete(row)}
+                  >
+                    <UserMinus className="mr-1 size-3" />
+                    注销
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 px-2 text-[11px]"
                     title="重置密码：当前密码立即失效，会生成新的临时密码（需要二次验证）"
                     onClick={() => setPendingReset(row)}
                   >
@@ -276,14 +286,6 @@ export default function UsersSection() {
                             设为超管
                           </Button>
                         )}
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="h-7 text-[11px]"
-                          onClick={() => setPendingDelete(row)}
-                        >
-                          注销账号（保留内容）
-                        </Button>
                         <Button
                           size="sm"
                           variant="destructive"

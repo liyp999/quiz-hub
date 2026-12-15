@@ -22,15 +22,15 @@ export default function TuneList() {
         </div>
       </div>
 
-      <div className="mt-4 grid gap-4 md:grid-cols-2">
+      <div className="mt-4 grid min-w-0 gap-4 md:grid-cols-2">
         {ARTISTS.map((artist) => {
           const group = tunes.filter((t) => t.artist === artist);
           if (group.length === 0) return null;
           return (
-            <div key={artist} className="glass rounded-2xl p-4 md:p-5">
-              <div className="flex items-center justify-between">
-                <h3 className="font-serif text-lg text-foreground">{artist}</h3>
-                <span className="font-mono text-[10px] tracking-[0.14em] text-muted-foreground">
+            <div key={artist} className="glass min-w-0 rounded-2xl p-4 md:p-5">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="truncate font-serif text-lg text-foreground">{artist}</h3>
+                <span className="shrink-0 font-mono text-[10px] tracking-[0.14em] text-muted-foreground">
                   {group.length} TRACKS
                 </span>
               </div>

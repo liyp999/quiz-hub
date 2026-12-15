@@ -337,6 +337,9 @@ def third_party(body: ThirdPartyIn):
     if body.provider not in ("wechat", "qq"):
         return {"ok": False, "message": "不支持的登录方式"}
     now = int(time.time() * 1000)
+    # phone 列有 UNIQUE 约束：demo 账号必须用各自唯一的值。
+    # 用带冒号的内部格式，既不与其他账号冲突，也不会被当成可用登录账号。
+    demo_phone = f"demo:{body.provider}"
     with write_db() as conn:
         uid = f"{body.provider}-demo"
         row = conn.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone()
@@ -344,8 +347,12 @@ def third_party(body: ThirdPartyIn):
             nickname = "微信用户" if body.provider == "wechat" else "QQ 用户"
             conn.execute(
                 "INSERT INTO users (id, provider, phone, nickname, password_hash, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-                (uid, body.provider, "", nickname, "", now),
+                (uid, body.provider, demo_phone, nickname, "", now),
             )
+            row = conn.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone()
+        elif not row["phone"]:
+            # 兼容旧数据：早期 demo 账号用空串当 phone，补成唯一值
+            conn.execute("UPDATE users SET phone = ? WHERE id = ?", (demo_phone, uid))
             row = conn.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone()
     return {"ok": True, "message": "授权成功，请输入图片验证码", "user": _user_out(row)}
 

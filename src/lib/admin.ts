@@ -89,6 +89,8 @@ export interface AdminReportRow {
   status: 'pending' | 'resolved' | 'rejected';
   at: number;
   target_name?: string | null;
+  handled_by?: string;
+  handled_at?: number;
 }
 
 export interface AdminAnnouncement {
@@ -143,6 +145,7 @@ export interface Paged<T> {
   users?: T[];
   posts?: T[];
   reports?: T[];
+  logs?: T[];
 }
 
 // ── 身份与 sudo ──

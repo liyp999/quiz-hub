@@ -44,7 +44,7 @@ export class ApiError extends Error {
 const DEFAULT_TIMEOUT_MS = 15000;
 
 interface IRequestOptions {
-  method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
   auth?: boolean;
   signal?: AbortSignal;
